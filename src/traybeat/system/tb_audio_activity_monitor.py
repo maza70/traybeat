@@ -4,8 +4,11 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
+from fnmatch import fnmatchcase
 from importlib import import_module
 from typing import Protocol, cast
+
+from traybeat.lib.tb_const import APP_NAME
 
 
 class _SinkInput(Protocol):
@@ -40,7 +43,7 @@ class TB_AudioActivityMonitor:
     def __init__(
         self,
         callback: Callable[[bool], None],
-        ignored_stream_names: Iterable[str] | None = None,
+        monitored_apps: Iterable[str] | None = None,
         poll_interval: float = 0.5,
         activation_delay: float = 2.0,
     ) -> None:
@@ -55,15 +58,15 @@ class TB_AudioActivityMonitor:
         self._poll_interval: float = poll_interval
         self._activation_delay: float = activation_delay
 
-        ignored_names: set[str] = set()
+        monitored_app_names: set[str] = set()
 
-        if ignored_stream_names is not None:
-            for name in ignored_stream_names:
+        if monitored_apps is not None:
+            for name in monitored_apps:
                 normalized = name.strip().casefold()
                 if normalized:
-                    ignored_names.add(normalized)
+                    monitored_app_names.add(normalized)
 
-        self._ignored_names: frozenset[str] = frozenset(ignored_names)
+        self._monitored_app_names: frozenset[str] = frozenset(monitored_app_names)
 
         self._stop_event = threading.Event()
         self._lifecycle_lock = threading.Lock()
@@ -198,14 +201,14 @@ class TB_AudioActivityMonitor:
 
                         active = self._has_active_foreign_stream(streams)
 
-                        self._update_status(active)
+                        self._update_status(client, active)
 
                         self._stop_event.wait(self._poll_interval)
 
                 except Exception:
                     self._logger.exception("Audio monitoring failed. Reconnecting.")
 
-                    self._update_status(False)
+                    self._update_status(None, False)
 
                     self._stop_event.wait(self._poll_interval)
 
@@ -235,48 +238,36 @@ class TB_AudioActivityMonitor:
         """Check whether at least one foreign stream is active."""
 
         for stream in streams:
-            if self._is_ignored_stream(stream):
-                continue
+            app_name = stream.proplist.get("application.name", "")
 
-            if stream.corked:
-                continue
-
-            if stream.mute:
+            if app_name.casefold() == APP_NAME or not self._is_app_monitored(app_name, stream) or stream.corked or stream.mute:
                 continue
 
             return True
 
         return False
 
-    def _is_ignored_stream(self, stream: _SinkInput) -> bool:
+    def _is_app_monitored(self, app_name: str, stream: _SinkInput) -> bool:
         """Check whether a stream matches an ignored name."""
+        return any(fnmatchcase(app_name.casefold(), pattern) for pattern in self._monitored_app_names)
 
-        candidates = (
-            stream.name,
-            stream.proplist.get("application.name", ""),
-            stream.proplist.get("media.name", ""),
-        )
-
-        return any(candidate.casefold() in self._ignored_names for candidate in candidates)
-
-    def _dump_state(self, newState: bool) -> None:
+    def _dump_state(self, client: _PulseClient | None, newState: bool) -> None:
         try:
-            self._logger.debug(f"new state={newState}")
-            client = self._create_pulse_client()
-            try:
-                streams = client.sink_input_list()
-                for stream in streams:
-                    app_name = (stream.proplist.get("application.name", ""),)
-                    self._logger.debug(f"{app_name}: mute={stream.mute} corked={stream.corked}")
-            finally:
-                client.close()
+            if client is None:
+                return
+            self._logger.info(f"foreign audio={newState}")
+            streams = client.sink_input_list()
+            for stream in streams:
+                app_name = (stream.proplist.get("application.name", ""),)
+                self._logger.debug(f"[{app_name}] is mute={stream.mute} is corked={stream.corked}")
+
         except Exception:
             self._logger.error("Failed to  close Pulse client.", exc_info=True)
 
     # ---------------------------------------------------------
     # Status handling
     # ---------------------------------------------------------
-    def _update_status(self, active: bool) -> None:
+    def _update_status(self, client: _PulseClient | None, active: bool) -> None:
         """Invoke the callback only after a stable status change."""
 
         should_call_callback = False
@@ -303,8 +294,20 @@ class TB_AudioActivityMonitor:
 
         if should_call_callback:
             try:
-                self._dump_state(callback_value)
+                self._dump_state(client, callback_value)
                 self._callback(callback_value)
 
             except Exception:
                 self._logger.exception("Audio activity callback failed.")
+
+    @staticmethod
+    def display_apps():
+        client = TB_AudioActivityMonitor._create_pulse_client()
+        try:
+            print("== Current playing Applications ==")
+            streams = client.sink_input_list()
+            for stream in streams:
+                app_name = stream.proplist.get("application.name", "")
+                print(f"'{app_name}'  [stream(is mute={stream.mute} is corked={stream.corked})]")
+        finally:
+            client.close()

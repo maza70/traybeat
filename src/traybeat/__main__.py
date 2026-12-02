@@ -11,6 +11,7 @@ from traybeat.core.core import Core
 from traybeat.core.tb_app_image import TB_AppImage
 from traybeat.lib.tb_const import APP_NAME, APP_VERSION, TEMP_PATH
 from traybeat.lib.tb_i_core import TB_StartupConfig
+from traybeat.system.tb_audio_activity_monitor import TB_AudioActivityMonitor
 
 
 def acquire_single_instance_lock():
@@ -29,7 +30,10 @@ def acquire_single_instance_lock():
 
 async def run() -> None:
 
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        formatter_class=argparse.RawTextHelpFormatter,
+    )
+
     parser.description = f"TrayBeat {APP_VERSION}:\nA small system tray controled webradio and m3u playlist player."
     parser.epilog = "Copyright (C) 2026 Matthias Zartmann <mail-traybeat@ma-za.de>"
     parser.prog = APP_NAME
@@ -91,8 +95,12 @@ async def run() -> None:
     )
     parser.add_argument(
         "--mute_on_foreign_audio",
-        action="store_true",
-        help="Automatic mute/unmute traybeat if a foreign program plays audio.",
+        nargs="+",
+        metavar="PATTERN",
+        help="Automatically mute/unmute traybeat when matching applications play audio."
+        "\r\nSpecify one or more application name patterns (case-insensitive, wildcards supported)."
+        "\nUse 'GET-NAMES' to display the names of all applications currently playing audio in the console."
+        "\nExample: --mute_on_foreign_audio firefox virt*",
     )
 
     parser.add_argument("-p", "--play", action="store_true", help="Automatically plays the last station played.")
@@ -122,8 +130,12 @@ async def run() -> None:
     if args.ws_bind is not None:
         startupConfig.websocket_bind = args.ws_bind
 
-    if args.mute_on_foreign_audio == True:
-        startupConfig.mute_on_foreign_audio = args.mute_on_foreign_audio
+    if args.mute_on_foreign_audio is not None:
+        patterns: list[str] = args.mute_on_foreign_audio
+        if patterns[0] == "GET-NAMES":
+            TB_AudioActivityMonitor.display_apps()
+            return
+        startupConfig.mute_on_foreign_audio = patterns
 
     if args.icon_theme is not None:
         startupConfig.icon_theme = args.icon_theme

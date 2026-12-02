@@ -97,23 +97,17 @@ class Core(TB_I_Core):
         self._config.initialize()
         self._config.load_StationsConfig()
         self._audio_activity_monitor: TB_AudioActivityMonitor | None = None
-        if startupConfig.mute_on_foreign_audio:
+        if startupConfig.mute_on_foreign_audio is not None:
             if TB_AudioActivityMonitor.is_audio_system_available():
                 self._logger.info("Audio activity monitor is activated and mute/unmute traybeat if detect foreign audio stream")
                 self._audio_activity_monitor = TB_AudioActivityMonitor(
                     callback=lambda status: self._on_audio_activity_change(status),
                     poll_interval=0.5,
-                    ignored_stream_names=[APP_NAME],
+                    monitored_apps=startupConfig.mute_on_foreign_audio,
                     activation_delay=2,
                 )
             else:
                 self._logger.warning("Can't activate audia activity monitor your audiosystem is not supported!")
-
-        TB_AudioActivityMonitor(
-            callback=lambda status: self._on_audio_activity_change(status),
-            poll_interval=2,
-            ignored_stream_names=[APP_NAME],
-        )
 
         setproctitle.setproctitle(APP_NAME)
 

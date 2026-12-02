@@ -19,6 +19,7 @@ This small application lets you play web radio stations and M3U playlists withou
 - Includes an integrated media player interface that can be opened when needed.
 - Provides a D-Bus interface that can be used to control TrayBeat remotely.
 - Stations can be configured with a gain value to keep all stations at the same volume level.
+- Automatically mute/unmute traybeat when matching applications play audio.
 - The tray icon supports the following actions:
     - Left mouse button: next web radio station or next track in the playlist.
     - Middle mouse button: stop/play.
@@ -159,6 +160,10 @@ traybeat --help
 
 # if appImage
 traybeat<Version>-x86_64.AppImage --help
+
+# if flatpack
+flatpak run de.maza.traybeat --help
+
 ``` 
 
 # Support & Feedback

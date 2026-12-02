@@ -7,8 +7,6 @@ from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
 from typing import Protocol, cast
 
-_LOGGER = logging.getLogger(__name__)
-
 
 class _SinkInput(Protocol):
     """Typed interface for a pulsectl sink input."""
@@ -36,6 +34,8 @@ class TB_AudioActivityMonitor:
     The callback is called only when the overall audio activity
     changes between active and inactive.
     """
+
+    _logger = logging.getLogger(__name__)
 
     def __init__(
         self,
@@ -95,7 +95,7 @@ class TB_AudioActivityMonitor:
             return True
 
         except Exception:
-            _LOGGER.debug(
+            TB_AudioActivityMonitor._logger.debug(
                 "No accessible PulseAudio-compatible audio server.",
                 exc_info=True,
             )
@@ -106,7 +106,7 @@ class TB_AudioActivityMonitor:
                 try:
                     client.close()
                 except Exception:
-                    _LOGGER.debug("Failed to close Pulse client.")
+                    TB_AudioActivityMonitor._logger.debug("Failed to close Pulse client.")
 
     def start(self) -> None:
         """Start background monitoring."""
@@ -203,7 +203,7 @@ class TB_AudioActivityMonitor:
                         self._stop_event.wait(self._poll_interval)
 
                 except Exception:
-                    _LOGGER.exception("Audio monitoring failed. Reconnecting.")
+                    self._logger.exception("Audio monitoring failed. Reconnecting.")
 
                     self._update_status(False)
 
@@ -214,7 +214,7 @@ class TB_AudioActivityMonitor:
                         try:
                             client.close()
                         except Exception:
-                            _LOGGER.debug(
+                            self._logger.debug(
                                 "Failed to close Pulse client.",
                                 exc_info=True,
                             )
@@ -259,6 +259,20 @@ class TB_AudioActivityMonitor:
 
         return any(candidate.casefold() in self._ignored_names for candidate in candidates)
 
+    def _dump_state(self, newState: bool) -> None:
+        try:
+            self._logger.debug(f"new state={newState}")
+            client = self._create_pulse_client()
+            try:
+                streams = client.sink_input_list()
+                for stream in streams:
+                    app_name = (stream.proplist.get("application.name", ""),)
+                    self._logger.debug(f"{app_name}: mute={stream.mute} corked={stream.corked}")
+            finally:
+                client.close()
+        except Exception:
+            self._logger.error("Failed to  close Pulse client.", exc_info=True)
+
     # ---------------------------------------------------------
     # Status handling
     # ---------------------------------------------------------
@@ -289,7 +303,8 @@ class TB_AudioActivityMonitor:
 
         if should_call_callback:
             try:
+                self._dump_state(callback_value)
                 self._callback(callback_value)
 
             except Exception:
-                _LOGGER.exception("Audio activity callback failed.")
+                self._logger.exception("Audio activity callback failed.")

@@ -35,7 +35,9 @@ class TrayIcon:
         disp: TB_Dispatch,
     ) -> None:
 
-        self._metaEntry: TB_MenuItem | None = None
+        self._stationEntry: TB_MenuItem | None = None
+        self._titleEntry: TB_MenuItem | None = None
+        self._artistEntry: TB_MenuItem | None = None
         self._playerInfoEntry: TB_MenuItem | None = None
         self._update_available_entry: TB_MenuItem | None = None
         self._update_info: TB_Github_UpdateInfo | None = None
@@ -140,17 +142,21 @@ class TrayIcon:
             stationInfo += "\n" + f"Volume: {playerState.volume}%\n" + f"Gain: {playerState.volume_gain}\n" + f"Status: {playerState.state}\n"
         self._tray_icon.set_tooltip(title="TrayBeat", description=stationInfo)
 
-    def _meta_item_update(self, meta: TB_CorePlayerMeta):
-        if self._metaEntry is not None:
-            if self._core.current_station is not None:
-                text = f"-= {self._core.current_station.caption} =-"
-                if meta.artist:
-                    text += "\n" + TB_Util.trim(meta.artist, 30)
-                if meta.title:
-                    text += "\n" + TB_Util.trim(meta.title, 30)
+    def _set_meta_entry(self, item: TB_MenuItem | None, label: str | None):
+        if item is not None:
+            if label is not None and label != "":
+                item.label = label
+                item.visible = True
             else:
-                text = "-= no station =-"
-            self._metaEntry.label = text
+                item.visible = False
+
+    def _meta_item_update(self, meta: TB_CorePlayerMeta):
+        if self._core.current_station is not None:
+            self._set_meta_entry(self._stationEntry, f"-= {self._core.current_station.caption} =-")
+            self._set_meta_entry(self._artistEntry, TB_Util.trim(meta.artist, 30))
+            self._set_meta_entry(self._titleEntry, TB_Util.trim(meta.title, 30))
+        else:
+            self._set_meta_entry(self._stationEntry, "-= no station =-")
 
     def _playerStateUpdate(self, playerState: TB_CorePlayerInfo):
         if self._playerInfoEntry is not None:
@@ -198,10 +204,18 @@ class TrayIcon:
 
     def _make_menu(self, stations: TB_StationsConfig, menu: TB_TrayMenu):
         menu.clear()
-        if self._metaEntry is None:
-            self._metaEntry = TB_MenuItem("- not playing -", enabled=False)
+        if self._stationEntry is None:
+            self._stationEntry = TB_MenuItem("- not playing -", visible=False, enabled=False)
+        menu.append(self._stationEntry)
 
-        menu.append(self._metaEntry)
+        if self._titleEntry is None:
+            self._titleEntry = TB_MenuItem("", visible=False, enabled=False)
+        menu.append(self._titleEntry)
+
+        if self._artistEntry is None:
+            self._artistEntry = TB_MenuItem("", visible=False, enabled=False)
+        menu.append(self._artistEntry)
+
         menu.append(TB_MenuItem(separator=True))
         if self._playerInfoEntry is None:
             self._playerInfoEntry = TB_MenuItem("volume: -- status: --", enabled=False)

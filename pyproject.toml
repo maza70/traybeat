@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "traybeat"
-version = "0.1.5"
+version = "0.1.6"
 description = "Webradio and playlist player that runs in the tray"
 requires-python = ">=3.13"
 dependencies = [
@@ -15,6 +15,7 @@ dependencies = [
     "Pillow>=11.1.0",
     "websockets>=17.4",
     "platformdirs",
+    "packaging>=24.0",
     "pulsectl>=24.12.0"
 ]
 
@@ -66,8 +67,8 @@ pylock = "pylock.toml"
 app = "de.maza.traybeat"
 entry_point = "traybeat"
 python = "3.13"
-python_date = "20261124"
-python_sha256 = "b56ceb4fc1d8f0c49b7bd4dc91cd176bad7b86a88b9fc509bae6b10b3ee36692"
+python_date = "20261201"
+python_sha256 = "6b9a3ca15bd1a14613d89ad374d7bd2e020e7a5ac7df2ad0159fd10d8605a182"
 appimage_version = "4.1.0"
 appimage_sha256 = "1d4bff605dad7b202bc2607562b663c316f7126f8c7af6098d669a4b9f207d01"
 appimagetool_version = "appimagetool, continuous build (git version 8c8c91f), build 296 built on 2025-12-04 17:55:56 UTC"

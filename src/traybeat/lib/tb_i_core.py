@@ -140,6 +140,7 @@ class TB_StartupConfig:
     websocket_bind: str = "127.0.0.1"
     icon_theme: str = "dark"
     play: bool | None = None
+    mute_on_foreign_audio: bool = False
 
 
 class TB_I_Core(ABC):

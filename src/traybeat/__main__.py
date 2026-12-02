@@ -89,6 +89,11 @@ async def run() -> None:
         action="store_true",
         help="Uninstall the AppImage desktop entry for the current user.",
     )
+    parser.add_argument(
+        "--mute_on_foreign_audio",
+        action="store_true",
+        help="Automatic mute/unmute traybeat if a foreign program plays audio.",
+    )
 
     parser.add_argument("-p", "--play", action="store_true", help="Automatically plays the last station played.")
     args = parser.parse_args()
@@ -116,6 +121,9 @@ async def run() -> None:
         startupConfig.websocket_port = args.ws_port
     if args.ws_bind is not None:
         startupConfig.websocket_bind = args.ws_bind
+
+    if args.mute_on_foreign_audio == True:
+        startupConfig.mute_on_foreign_audio = args.mute_on_foreign_audio
 
     if args.icon_theme is not None:
         startupConfig.icon_theme = args.icon_theme

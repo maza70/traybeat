@@ -28,7 +28,8 @@
                 "--tracelevel","DEBUG",
                 "--port","8080",
                 "--ws_port","41445",
-                "--icon_theme","dark"
+                
+                "--mute_on_foreign_audio"
             ]
         },
          {

@@ -49,6 +49,7 @@ from traybeat.lib.tb_player import (
     TB_PlayerStatus,
 )
 from traybeat.lib.tb_util import TB_Util
+from traybeat.system.tb_audio_activity_monitor import TB_AudioActivityMonitor
 from traybeat.system.tb_mpris_tray_beat import TB_MprisTrayBeat
 from traybeat.system.tb_shutdown_watchdog import TB_ShutdownWatchdog
 from traybeat.system.tb_standby_monitor import TB_StandbyMonitor
@@ -95,6 +96,24 @@ class Core(TB_I_Core):
         self._config = TB_Config()
         self._config.initialize()
         self._config.load_StationsConfig()
+        self._audio_activity_monitor: TB_AudioActivityMonitor | None = None
+        if startupConfig.mute_on_foreign_audio:
+            if TB_AudioActivityMonitor.is_audio_system_available():
+                self._logger.info("Audio activity monitor is activated and mute/unmute traybeat if detect foreign audio stream")
+                self._audio_activity_monitor = TB_AudioActivityMonitor(
+                    callback=lambda status: self._on_audio_activity_change(status),
+                    poll_interval=0.5,
+                    ignored_stream_names=[APP_NAME],
+                    activation_delay=2,
+                )
+            else:
+                self._logger.warning("Can't activate audia activity monitor your audiosystem is not supported!")
+
+        TB_AudioActivityMonitor(
+            callback=lambda status: self._on_audio_activity_change(status),
+            poll_interval=2,
+            ignored_stream_names=[APP_NAME],
+        )
 
         setproctitle.setproctitle(APP_NAME)
 
@@ -145,6 +164,15 @@ class Core(TB_I_Core):
     # -------------------------------------------------------------------
     # region music Player methods
 
+    def _on_audio_activity_change(self, foreign_stream_playing: bool) -> None:
+        self._logger.info(f"foreign player stream is active: {foreign_stream_playing}")
+        if foreign_stream_playing:
+            if self.player_info().state == TB_CorePlayerState.PLAYING:
+                self.player_pause()
+        else:
+            if self.player_info().state == TB_CorePlayerState.PAUSED:
+                self.player_play()
+
     def _collector_on_meta(self, collector: TB_MetaCollector) -> None:
         self.player_notify_data_changed(PlayerChangedData(meta=self.player_meta()))
 
@@ -164,6 +192,11 @@ class Core(TB_I_Core):
                 self.player_notify_data_changed(PlayerChangedData(player_info=self.player_info()))
             case _:
                 pass
+
+    def _gplayer_pause(self) -> None:
+        if self._gplayer.status == TB_PlayerStatus.PLAYING:
+            self._save_state()
+            self._gplayer.pause()
 
     def _gplayer_pause_toogle(self) -> None:
         if self._gplayer.status == TB_PlayerStatus.PLAYING:
@@ -238,6 +271,9 @@ class Core(TB_I_Core):
         if station is not None:
             self.player_stop()
             self._gplayer_play(station)
+
+    def player_pause(self) -> None:
+        self._gplayer_pause()
 
     def player_toogle_pause(self) -> None:
         """Pause playback."""
@@ -486,9 +522,10 @@ class Core(TB_I_Core):
     async def start(self) -> None:
         """Start TrayBeat"""
         self._logger.info(f"Start {APP_NAME}")
-        # self._mainloop = GLib.MainLoop()
-
         try:
+            if self._audio_activity_monitor is not None:
+                self._audio_activity_monitor.start()
+
             await self._mpris.start()
             await self._websocket.start()
             await self._tray_icon.start(self._config.StationsConfig)
@@ -507,6 +544,9 @@ class Core(TB_I_Core):
             self._dbusPlayerService.unregister()
             self._standby_monitor.stop()
             self._shutdown_watchdog.stop()
+            if self._audio_activity_monitor is not None:
+                self._audio_activity_monitor.stop()
+
             await self._updateCheck.stop()
             await self._websocket.stop()
             await self._tray_icon.stop()

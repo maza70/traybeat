@@ -53,35 +53,32 @@ async def run() -> None:
     parser.add_argument(
         "--port",
         type=int,
-        default=0,
+        default=-1,
         help="Internal webserver port (Standard: %(default)s = choose a free port).",
     )
 
     parser.add_argument(
         "--bind",
         type=str,
-        default="127.0.0.1",
         help="Internal webserver binding address (Standard: %(default)s).",
     )
     parser.add_argument(
         "--ws_port",
         type=int,
-        default=0,
-        help="Internal websocket port (Standard: %(default)s = choose a free port).",
+        default=-1,
+        help="Override the configured internal websocket port (0= choose a free port).",
     )
 
     parser.add_argument(
         "--ws_bind",
         type=str,
-        default="127.0.0.1",
-        help="Internal websocket server binding address (Standard: %(default)s).",
+        help="Override the configured internal websocket server binding address.",
     )
     parser.add_argument(
         "--icon_theme",
         type=str,
         choices=["dark", "light"],
-        default="dark",
-        help="Set icon theme (Standard: %(default)s).",
+        help="Override the configured icon theme.",
     )
     parser.add_argument(
         "--install_appimage",
@@ -121,11 +118,11 @@ async def run() -> None:
         startupConfig.play = True
     if args.tracelevel is not None:
         startupConfig.traceLevel = args.tracelevel
-    if args.port is not None:
+    if args.port >= 0:
         startupConfig.webserver_port = args.port
     if args.bind is not None:
         startupConfig.webserver_bind = args.bind
-    if args.ws_port is not None:
+    if args.ws_port >= 0:
         startupConfig.websocket_port = args.ws_port
     if args.ws_bind is not None:
         startupConfig.websocket_bind = args.ws_bind

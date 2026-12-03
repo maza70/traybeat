@@ -2,6 +2,7 @@ from enum import Enum, auto
 from pathlib import Path
 
 from traybeat.gui.tb_resource import TB_Resource
+from traybeat.lib.tb_i_core import TB_Config
 
 
 class TB_IconsName(Enum):
@@ -30,9 +31,10 @@ class TB_IconsName(Enum):
 
 
 class TB_Icons:
-    def __init__(self, icon_theme: str):
+    def __init__(self, config: TB_Config):
 
         self._icons: dict[TB_IconsName, Path | str]
+        icon_theme = config.icon_theme
         self._icons = {
             TB_IconsName.UPDATE: TB_Resource.get_path(f"png/{icon_theme}", "update.png"),
             TB_IconsName.UPDATE_OVERLAY: TB_Resource.get_path("png", "update_overlay.png"),

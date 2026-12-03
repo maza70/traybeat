@@ -2,6 +2,7 @@ import asyncio
 
 import gi
 
+from traybeat.core.tb_app_config import TB_AppConfig
 from traybeat.lib.tb_github import TB_Github, TB_Github_UpdateInfo
 
 gi.require_version("Gst", "1.0")
@@ -22,7 +23,6 @@ from gi.repository import (
     GLib,  # type: ignore
 )
 
-from traybeat.core.tb_config import TB_Config
 from traybeat.core.tb_http_server import TB_HttpAction, TB_HttpServer
 from traybeat.core.tb_meta_collector import TB_MetaCollector
 from traybeat.core.tb_state import TB_State
@@ -41,8 +41,8 @@ from traybeat.lib.tb_i_core import (
     TB_I_Core,
     TB_StartupConfig,
     TB_StationEntry,
-    TB_StationsConfig,
     TB_StationType,
+    TB_TraybeatConfig,
 )
 from traybeat.lib.tb_player import (
     TB_Player,
@@ -93,27 +93,21 @@ class Core(TB_I_Core):
         self._logger.info(f"Temp directory is: {TEMP_PATH}")
         self._logger.info(f"App-Version is: {APP_VERSION}")
         self._logger.debug("initialize configuration")
-        self._config = TB_Config()
-        self._config.initialize()
-        self._config.load_StationsConfig()
-        self._audio_activity_monitor: TB_AudioActivityMonitor | None = None
-        if startupConfig.mute_on_foreign_audio is not None:
-            if TB_AudioActivityMonitor.is_audio_system_available():
-                self._logger.info("Audio activity monitor is activated and mute/unmute traybeat if detect foreign audio stream")
-                self._audio_activity_monitor = TB_AudioActivityMonitor(
-                    callback=lambda status: self._on_audio_activity_change(status),
-                    poll_interval=0.5,
-                    monitored_apps=startupConfig.mute_on_foreign_audio,
-                    activation_delay=2,
-                )
-            else:
-                self._logger.warning("Can't activate audia activity monitor your audiosystem is not supported!")
+        self._app_config = TB_AppConfig(startup_cfg=startupConfig)
+        self._app_config.initialize()
+        self._app_config.load_config()
+
+        self._audio_activity_monitor: TB_AudioActivityMonitor = TB_AudioActivityMonitor(
+            callback=lambda status: self._on_audio_activity_change(status), config=self._app_config.app_cfg
+        )
 
         setproctitle.setproctitle(APP_NAME)
 
         self._logger.debug("initialize trayicon")
-        self._icons = TB_Icons(startupConfig.icon_theme)
+        self._icons = TB_Icons(self._app_config.app_cfg)
+
         self._tray_icon = TrayIcon(self, self._icons, self._dispatcher)
+
         self._logger.debug("initialize player")
         self._meta_collector = TB_MetaCollector(on_meta_change=lambda collector: self._collector_on_meta(collector), collectTimeout=0.2)
         self._gplayer = TB_Player(
@@ -123,20 +117,19 @@ class Core(TB_I_Core):
             use_glib_mainloop=False,
         )
         self._shutdown_watchdog = TB_ShutdownWatchdog(on_shutdown=self._system_shutdown)
-
         self._mpris = TB_MprisTrayBeat(self)
         self._dbusPlayerService = TB_TrayBeatDBusPlayerInterface(self, self._dispatcher)
         self._websocket = TB_WebSocket(
             self,
             self._dispatcher,
             on_action=self._dispatcher.async_callback(lambda socket, action: self._on_websocket_action(socket, action)),
-            host=startupConfig.websocket_bind,
-            port=startupConfig.websocket_port,
+            host=self._app_config.app_cfg.ws_bind,
+            port=self._app_config.app_cfg.ws_port,
         )
         self._httpServer = TB_HttpServer(
-            asdict(self._config.StationsConfig),
-            host=startupConfig.webserver_bind,
-            port=startupConfig.webserver_port,
+            asdict(self._app_config.full_cfg),
+            host=self._app_config.app_cfg.http_bind,
+            port=self._app_config.app_cfg.http_port,
             on_action=lambda httpServer, action: self._on_http_action(httpServer, action),
         )
         self._standby_monitor = TB_StandbyMonitor(
@@ -146,7 +139,7 @@ class Core(TB_I_Core):
         )
 
         self._tray_icon.about_url = self._httpServer.about_url
-        self._tray_icon.station_editor_url = self._httpServer.station_url
+        self._tray_icon.config_editor_url = self._httpServer.config_url
         self._tray_icon.player_controls_url = self._httpServer.player_controls_url
         # update check
         self._updateCheck = TB_Github(
@@ -261,7 +254,7 @@ class Core(TB_I_Core):
         self._gplayer_play_current()
 
     def player_play_station(self, station_id: str) -> None:
-        station = self._config.get_station_by_id(station_id)
+        station = self._app_config.get_station_by_id(station_id)
         if station is not None:
             self.player_stop()
             self._gplayer_play(station)
@@ -289,7 +282,7 @@ class Core(TB_I_Core):
             self._logger.info("play previous song in playlist")
             self._gplayer.previous()
         else:
-            prev_station = self._config.get_previous_station(self._currentStation.uniqueId, TB_StationType.WEBRADIO)
+            prev_station = self._app_config.get_previous_station(self._currentStation.uniqueId, TB_StationType.WEBRADIO)
             if prev_station is not None:
                 self._logger.info("play previous webradio station.")
                 self._gplayer_play(prev_station)
@@ -308,7 +301,7 @@ class Core(TB_I_Core):
             self._logger.info("play next song in playlist")
             self._gplayer.next()
         else:
-            nextStation = self._config.get_next_station(self._currentStation.uniqueId, TB_StationType.WEBRADIO)
+            nextStation = self._app_config.get_next_station(self._currentStation.uniqueId, TB_StationType.WEBRADIO)
             if nextStation is not None:
                 self._logger.info("play next webradio station.")
                 self._gplayer_play(nextStation)
@@ -330,8 +323,8 @@ class Core(TB_I_Core):
     def player_get_volume(self) -> int:
         return int(self._gplayer.volume * 100)
 
-    def player_stations(self) -> TB_StationsConfig:
-        return deepcopy(self._config.StationsConfig)
+    def player_stations(self) -> list[TB_StationEntry]:
+        return deepcopy(self._app_config.stations_cfg)
 
     def player_info(self) -> TB_CorePlayerInfo:
         status = self._gplayer.get_status()
@@ -416,7 +409,7 @@ class Core(TB_I_Core):
             self.player_play()
 
     def _edit_stations(self):
-        subprocess.Popen(["xdg-open", self._httpServer.station_url])
+        subprocess.Popen(["xdg-open", self._httpServer.config_url])
 
     def _open_about(self):
         subprocess.Popen(["xdg-open", self._httpServer.about_url])
@@ -431,9 +424,9 @@ class Core(TB_I_Core):
         action: TB_HttpAction,
     ):
         match action:
-            case TB_HttpAction.STATION_CONFIG_CHANGED:
-                stationConfig = from_dict(
-                    data_class=TB_StationsConfig,
+            case TB_HttpAction.CONFIG_CHANGED:
+                full_Config = from_dict(
+                    data_class=TB_TraybeatConfig,
                     data=server.config,
                     config=Config(
                         type_hooks={
@@ -443,8 +436,9 @@ class Core(TB_I_Core):
                         strict=False,
                     ),
                 )
-                self._config.apply_station_config(stationConfig)
-                self._tray_icon.updateStations(self._config.StationsConfig)
+                self._app_config.apply_full_config(full_Config)
+                self._tray_icon.updateStations(full_Config.stations)
+
             case TB_HttpAction.PLAYER_PLAY:
                 self.player_play()
             case TB_HttpAction.PLAYER_STOP:
@@ -482,12 +476,12 @@ class Core(TB_I_Core):
             self._logger.info("No station in exit state")
             return GLib.SOURCE_REMOVE
 
-        station = self._config.get_station_by_id(state.tray_beat_state.lastStationId)
+        station = self._app_config.get_station_by_id(state.tray_beat_state.lastStationId)
         if station is None:
             self._logger.error(f"station with id {state.tray_beat_state.lastStationId} not found")
             return GLib.SOURCE_REMOVE
 
-        if self._startupConfig.play:
+        if self._app_config.app_cfg.autoplay_on_start:
             self._gplayer_play(station=station)
         else:
             self._currentStation = station
@@ -517,12 +511,11 @@ class Core(TB_I_Core):
         """Start TrayBeat"""
         self._logger.info(f"Start {APP_NAME}")
         try:
-            if self._audio_activity_monitor is not None:
-                self._audio_activity_monitor.start()
+            self._audio_activity_monitor.start()
 
             await self._mpris.start()
             await self._websocket.start()
-            await self._tray_icon.start(self._config.StationsConfig)
+            await self._tray_icon.start(self._app_config.full_cfg)
             await self._shutdown_watchdog.start()
             await self._dbusPlayerService.register()
             self._standby_monitor.start()
@@ -538,8 +531,7 @@ class Core(TB_I_Core):
             self._dbusPlayerService.unregister()
             self._standby_monitor.stop()
             self._shutdown_watchdog.stop()
-            if self._audio_activity_monitor is not None:
-                self._audio_activity_monitor.stop()
+            self._audio_activity_monitor.stop()
 
             await self._updateCheck.stop()
             await self._websocket.stop()

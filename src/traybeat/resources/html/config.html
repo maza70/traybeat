@@ -1,0 +1,315 @@
+<!doctype html>
+<!--
+  TrayBeat configuration page.
+
+  ALL markup lives in this file. config.js never creates HTML from strings; it only
+    - fills text and values into the elements below,
+    - shows / hides elements (the `hidden` attribute),
+    - clones the <template> elements at the bottom for the station tree,
+      because the tree has one entry per configured station.
+
+  Hooks used by config.js:
+    id="..."              single elements (buttons, panels, status line)
+    data-field="caption"  station editor input: the property of the selected station
+    data-types="a b"      station editor element shown only for these station types
+    data-setting="key"    general settings input: the key inside "config"
+    data-error-for="key"  the element that shows the validation message of that setting
+-->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrayBeat - Configuration</title>
+  <link rel="stylesheet" href="config.css?v={TRAYBEAT_VERSION}">
+</head>
+
+<body class="app">
+
+  <header class="app-header">
+    <div>
+      <h1>TrayBeat configuration</h1>
+      <p>Edit your stations and the general TrayBeat settings, then save everything with one click.</p>
+    </div>
+    <div>
+      <a href="/">Information page</a><br>
+      Looking for new stations? See <a href="https://www.radio-browser.info/" target="_blank"
+        rel="noopener">radio-browser</a>
+    </div>
+  </header>
+
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Configuration sections">
+    <button id="tab-stations" class="tab" type="button" role="tab" aria-controls="panel-stations" aria-selected="true">
+      Stations <span class="badge-error" title="This tab contains validation errors" hidden>!</span>
+    </button>
+    <button id="tab-general" class="tab" type="button" role="tab" aria-controls="panel-general" aria-selected="false">
+      General settings <span class="badge-error" title="This tab contains validation errors" hidden>!</span>
+    </button>
+  </nav>
+
+  <main class="app-main">
+
+    <!-- ===================== Tab 1: stations ===================== -->
+    <div id="panel-stations" class="tab-panel" role="tabpanel" aria-labelledby="tab-stations">
+      <div class="split">
+
+        <!-- Station tree (the list entries are cloned from the templates below) -->
+        <aside class="panel" aria-label="Station tree panel">
+          <div class="panel-header">
+            <h2>Station tree</h2>
+            <div class="toolbar">
+              <button id="add-root" type="button">Add root item</button>
+              <button id="add-item" type="button" disabled
+                title="Add a child to a selected folder, or insert after another selected item">Add item</button>
+            </div>
+          </div>
+          <div id="tree-container" class="panel-body">
+            <div id="station-tree" role="tree">
+              <p id="tree-invalid" hidden>The configuration does not contain a stations array.</p>
+              <!-- config.js inserts the root list (from tpl-tree-list) here -->
+            </div>
+          </div>
+        </aside>
+
+        <!-- Station editor -->
+        <section class="panel" aria-label="Station editor panel">
+          <div id="editor" class="panel-body">
+
+            <!-- Shown while nothing is selected -->
+            <div id="editor-empty">
+              <h2>Edit station</h2>
+              <p>Select a station in the tree, or add a new root item.</p>
+              <p class="hint">
+                Drag and drop items to reorder them. Drop an item in the middle of a folder row to move it
+                into that folder. Use Add item to add a child to a selected folder, or to insert a sibling
+                after another selected item.
+              </p>
+            </div>
+
+            <!-- Shown while a station is selected; fields appear depending on its type -->
+            <div id="editor-form" hidden>
+              <h2 id="editor-title">Edit station</h2>
+
+              <div class="field">
+                <label class="field-label" for="item-type">Type</label>
+                <!-- Keep these options in sync with TYPES in config.js -->
+                <select id="item-type">
+                  <option value="webradio">webradio</option>
+                  <option value="separator">separator</option>
+                  <option value="folder">folder</option>
+                  <option value="playlist">playlist</option>
+                </select>
+              </div>
+
+              <div class="field" data-types="webradio playlist folder">
+                <label class="field-label" for="item-caption">Caption</label>
+                <input id="item-caption" type="text" data-field="caption">
+              </div>
+
+              <div class="field" data-types="webradio">
+                <label class="field-label" for="item-url">Stream URL</label>
+                <input id="item-url" type="url" data-field="url" placeholder="URL of the webradio stream">
+              </div>
+
+              <div class="field" data-types="webradio">
+                <label class="field-label" for="item-image">Station image</label>
+                <input id="item-image" type="url" data-field="imageUrl"
+                  placeholder="file://, http:// or https:// png, jpg, gif or webp image">
+              </div>
+
+              <div class="field" data-types="playlist">
+                <label class="field-label" for="item-path">Playlist path</label>
+                <input id="item-path" type="text" data-field="path">
+              </div>
+
+              <div class="field" data-types="webradio playlist">
+                <label class="field-label" for="item-volume">Volume gain (%)</label>
+                <input id="item-volume" type="number" step="1" data-field="volumeDelta">
+              </div>
+
+              <p class="hint" data-types="folder">
+                Folder items can contain stations, playlists, separators, and nested folders.
+                Select this folder and use Add item to append a child.
+              </p>
+              <p class="hint" data-types="separator">A separator has no editable properties.</p>
+
+              <div class="form-actions">
+                <button id="delete-item" class="danger" type="button">Delete item</button>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ===================== Tab 2: general settings ===================== -->
+    <div id="panel-general" class="tab-panel" role="tabpanel" aria-labelledby="tab-general" hidden>
+      <section class="panel center" style="max-width: 48rem;border:none;min-width: 20rem;" aria-label="General settings panel">
+      
+        <div class="panel-body center">
+          <div class="settings-form" >
+            <p class="hint">These settings are saved along with the stations when you click Save configuration. <span class="danger">However,
+              the changes will only take effect after restarting the application.</span> </p>
+            <aside class="panel">
+              <div class="panel-header">
+                <h2>Application behavior</h2>
+              </div>
+              <div class="panel-body">
+
+
+                <div class="field">
+                  <label class="field-label" for="general-icon_theme">Icon theme</label>
+                  <select id="general-icon_theme" data-setting="icon_theme"
+                    aria-describedby="general-icon_theme-help general-icon_theme-error">
+                    <option value="dark">dark</option>
+                    <option value="light">light</option>
+                  </select>
+                  <p class="field-help" id="general-icon_theme-help">
+                    Color theme of the icons in the tray context menu.
+                    Choose the one that is readable on your menu background.
+                  </p>
+                  <p class="field-error" id="general-icon_theme-error" data-error-for="icon_theme" hidden></p>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="general-mute_on_foreign_audio">Mute when these programs play
+                    sound</label>
+                  <textarea id="general-mute_on_foreign_audio" rows="4" spellcheck="false" placeholder="fire*&#10;vlc*"
+                    data-setting="mute_on_foreign_audio"
+                    aria-describedby="general-mute_on_foreign_audio-help general-mute_on_foreign_audio-error"></textarea>
+                  <p class="field-help" id="general-mute_on_foreign_audio-help">
+                    TrayBeat mutes itself while one of these programs is playing sound. Enter one program name per line.
+                    Use * as a wildcard, for example fire* matches Firefox. Leave empty to disable this feature.
+                  </p>
+                  <p class="field-error" id="general-mute_on_foreign_audio-error" data-error-for="mute_on_foreign_audio"
+                    hidden></p>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="general-mute_delay_sec">Mute delay (seconds)</label>
+                  <input id="general-mute_delay_sec" type="number" min="0" step="any" data-setting="mute_delay_sec"
+                    aria-describedby="general-mute_delay_sec-help general-mute_delay_sec-error">
+                  <p class="field-help" id="general-mute_delay_sec-help">
+                    How long another program must play sound before TrayBeat pauses. A delay prevents TrayBeat
+                    from switching on and off because of short sounds. 0 reacts immediately.
+                  </p>
+                  <p class="field-error" id="general-mute_delay_sec-error" data-error-for="mute_delay_sec" hidden></p>
+                </div>
+
+                <div class="field">
+                  <label class="check" for="general-autoplay_on_start">
+                    <input id="general-autoplay_on_start" type="checkbox" data-setting="autoplay_on_start"
+                      aria-describedby="general-autoplay_on_start-help general-autoplay_on_start-error">
+                    <span>Play last station on start</span>
+                  </label>
+                  <p class="field-help" id="general-autoplay_on_start-help">
+                    When enabled, TrayBeat automatically plays the last station again after it starts.
+                  </p>
+                  <p class="field-error" id="general-autoplay_on_start-error" data-error-for="autoplay_on_start" hidden>
+                  </p>
+                </div>
+              </div>
+            </aside>
+        <br>
+            <aside class="panel">
+              <div class="panel-header">
+                <h2>Internal interface</h2>
+              </div>
+              <div class="panel-body">
+
+                <div class="field">
+                  <label class="field-label" for="general-http_port">HTTP server port</label>
+                  <input id="general-http_port" type="number" min="0" max="65535" step="1" data-setting="http_port"
+                    aria-describedby="general-http_port-help general-http_port-error">
+                  <p class="field-help" id="general-http_port-help">
+                    Port of the built-in web server that serves these pages. 0 selects a free port automatically.
+                  
+                  </p>
+                  <p class="field-error" id="general-http_port-error" data-error-for="http_port" hidden></p>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="general-http_bind">HTTP server address</label>
+                  <input id="general-http_bind" type="text" placeholder="127.0.0.1" data-setting="http_bind"
+                    aria-describedby="general-http_bind-help general-http_bind-error">
+                  <p class="field-help" id="general-http_bind-help">
+                    Network address the web server listens on. 127.0.0.1 allows access from this computer only;
+                    0.0.0.0 allows access from other computers on the network.
+                  </p>
+                  <p class="field-error" id="general-http_bind-error" data-error-for="http_bind" hidden></p>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="general-ws_port">WebSocket server port</label>
+                  <input id="general-ws_port" type="number" min="0" max="65535" step="1" data-setting="ws_port"
+                    aria-describedby="general-ws_port-help general-ws_port-error">
+                  <p class="field-help" id="general-ws_port-help">
+                    Port of the WebSocket server that sends live player updates. 0 selects a free port automatically.
+                    
+                  </p>
+                  <p class="field-error" id="general-ws_port-error" data-error-for="ws_port" hidden></p>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="general-ws_bind">WebSocket server address</label>
+                  <input id="general-ws_bind" type="text" placeholder="127.0.0.1" data-setting="ws_bind"
+                    aria-describedby="general-ws_bind-help general-ws_bind-error">
+                  <p class="field-help" id="general-ws_bind-help">
+                    Network address the WebSocket server listens on. 127.0.0.1 allows access from this computer only;
+                    0.0.0.0 allows access from other computers on the network.
+                    
+                  </p>
+                  <p class="field-error" id="general-ws_bind-error" data-error-for="ws_bind" hidden></p>
+                </div>
+
+              </div>
+            </aside>
+
+
+
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <footer class="app-footer">
+    <p id="status" class="status" role="status" aria-live="polite">Loading configuration…</p>
+    <div class="toolbar">
+      <button id="reload" type="button">Discard changes</button>
+      <button id="save" class="primary" type="button">Save configuration</button>
+    </div>
+  </footer>
+
+
+  <!-- ===================== Templates (cloned by config.js) ===================== -->
+
+  <!-- A list of tree entries: the root list, or the contents of a folder -->
+  <template id="tpl-tree-list">
+    <ul class="tree" role="group"></ul>
+  </template>
+
+  <!-- One tree entry. A folder gets its own list appended below the row. -->
+  <template id="tpl-tree-item">
+    <li class="tree-item">
+      <div class="tree-row" role="treeitem" tabindex="0">
+        <span class="node-symbol" aria-hidden="true"></span>
+        <span class="node-name"></span>
+        <span class="node-type"></span>
+        <span class="badge-error" role="img" hidden>!</span>
+      </div>
+    </li>
+  </template>
+
+  <!-- Placeholder inside an empty folder / empty tree -->
+  <template id="tpl-tree-empty">
+    <li class="tree-empty">Empty list — drop an item here</li>
+  </template>
+
+  <script src="config.js"></script>
+</body>
+
+</html>

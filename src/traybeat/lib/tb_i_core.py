@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from pathlib import Path
 
@@ -48,8 +48,21 @@ class TB_StationEntry:
 
 
 @dataclass
-class TB_StationsConfig:
-    stations: list[TB_StationEntry]
+class TB_Config:
+    autoplay_on_start: bool = False
+    http_port: int = 0
+    http_bind: str = "127.0.0.1"
+    ws_port: int = 0
+    ws_bind: str = "127.0.0.1"
+    icon_theme: str = "dark"
+    mute_on_foreign_audio: list[str] = field(default_factory=list[str])
+    mute_delay_sec: float = 2
+
+
+@dataclass
+class TB_TraybeatConfig:
+    config: TB_Config = field(default_factory=TB_Config)
+    stations: list[TB_StationEntry] = field(default_factory=list[TB_StationEntry])
 
 
 @dataclass
@@ -134,11 +147,11 @@ OnCorePlayerChanged = Callable[[PlayerChangedData], None]
 class TB_StartupConfig:
     logFile: Path | None = None
     traceLevel: str = "INFO"
-    webserver_port: int = 0
-    webserver_bind: str = "127.0.0.1"
-    websocket_port: int = 0
-    websocket_bind: str = "127.0.0.1"
-    icon_theme: str = "dark"
+    webserver_port: int | None = None
+    webserver_bind: str | None = None
+    websocket_port: int | None = None
+    websocket_bind: str | None = None
+    icon_theme: str | None = None
     play: bool | None = None
     mute_on_foreign_audio: list[str] | None = None
 
@@ -192,7 +205,7 @@ class TB_I_Core(ABC):
         """get current volume from 0 to 100%"""
 
     @abstractmethod
-    def player_stations(self) -> TB_StationsConfig:
+    def player_stations(self) -> list[TB_StationEntry]:
         """get all configured stations"""
 
     @abstractmethod

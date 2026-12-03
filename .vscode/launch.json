@@ -24,12 +24,8 @@
             "console": "integratedTerminal",
             "justMyCode": true,
             "args": [
-                "--play",
+             
                 "--tracelevel","DEBUG",
-                "--port","8080",
-                "--ws_port","41445",
-                
-                "--mute_on_foreign_audio","firef*"
             ]
         },
          {

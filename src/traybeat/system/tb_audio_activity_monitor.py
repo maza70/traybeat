@@ -3,12 +3,13 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from fnmatch import fnmatchcase
 from importlib import import_module
 from typing import Protocol, cast
 
 from traybeat.lib.tb_const import APP_NAME
+from traybeat.lib.tb_i_core import TB_Config
 
 
 class _SinkInput(Protocol):
@@ -43,31 +44,20 @@ class TB_AudioActivityMonitor:
     def __init__(
         self,
         callback: Callable[[bool], None],
-        monitored_apps: Iterable[str] | None = None,
+        config: TB_Config,
         poll_interval: float = 0.5,
-        activation_delay: float = 2.0,
     ) -> None:
 
         if poll_interval <= 0:
             raise ValueError("poll_interval must be greater than zero")
-
-        if activation_delay < 0:
+        if config.mute_delay_sec < 0:
             raise ValueError("activation_delay must not be negative")
 
         self._callback: Callable[[bool], None] = callback
-        self._poll_interval: float = poll_interval
-        self._activation_delay: float = activation_delay
-
-        monitored_app_names: set[str] = set()
-
-        if monitored_apps is not None:
-            for name in monitored_apps:
-                normalized = name.strip().casefold()
-                if normalized:
-                    monitored_app_names.add(normalized)
-
-        self._monitored_app_names: frozenset[str] = frozenset(monitored_app_names)
-
+        self._monitor_active: bool = False
+        self._monitored_app_names: list[str] = list()
+        self._activation_delay: float = 2.0
+        self._poll_interval: float = 0.5
         self._stop_event = threading.Event()
         self._lifecycle_lock = threading.Lock()
         self._state_lock = threading.Lock()
@@ -75,6 +65,17 @@ class TB_AudioActivityMonitor:
         self._thread: threading.Thread | None = None
         self._foreign_stream_active: bool = False
         self._pending_activation_since: float | None = None
+        monitored_app_names: list[str] = list()
+        if len(config.mute_on_foreign_audio):
+            for name in config.mute_on_foreign_audio:
+                normalized = name.strip().casefold()
+                if normalized:
+                    monitored_app_names.append(normalized)
+        self._monitored_app_names = monitored_app_names
+        self._activation_delay = config.mute_delay_sec
+        self._monitor_active = len(config.mute_on_foreign_audio) > 0
+        if self._monitor_active and TB_AudioActivityMonitor.is_audio_system_available():
+            self._logger.warning("Can't activate audio activity monitor, your audiosystem is not supported!")
 
     # ---------------------------------------------------------
     # Public API
@@ -113,6 +114,12 @@ class TB_AudioActivityMonitor:
 
     def start(self) -> None:
         """Start background monitoring."""
+        if not self._monitor_active:
+            self._logger.info("Audio activity monitor is deactive.")
+            return
+        else:
+            app_names = ", ".join(self._monitored_app_names)
+            self._logger.info(f"Audio activity monitor is activated and mute/unmute traybeat if detect foreign audio stream like: [{app_names}].")
 
         with self._lifecycle_lock:
             if self._thread is not None and self._thread.is_alive():
@@ -133,6 +140,8 @@ class TB_AudioActivityMonitor:
 
     def stop(self) -> None:
         """Stop background monitoring."""
+        if not self._monitor_active:
+            return
 
         with self._lifecycle_lock:
             thread = self._thread
@@ -188,30 +197,25 @@ class TB_AudioActivityMonitor:
 
         try:
             while not self._stop_event.is_set():
-                client: _PulseClient | None = None
+                if not self._monitor_active:
+                    # monitor ist deactive
+                    self._stop_event.wait(self._poll_interval)
+                    continue
 
+                client: _PulseClient | None = None
                 try:
                     client = self._create_pulse_client()
-
                     # Verify the connection.
                     client.server_info()
-
                     while not self._stop_event.is_set():
                         streams = client.sink_input_list()
-
                         active = self._has_active_foreign_stream(streams)
-
                         self._update_status(client, active)
-
                         self._stop_event.wait(self._poll_interval)
-
                 except Exception:
                     self._logger.exception("Audio monitoring failed. Reconnecting.")
-
                     self._update_status(None, False)
-
                     self._stop_event.wait(self._poll_interval)
-
                 finally:
                     if client is not None:
                         try:

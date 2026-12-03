@@ -1,6 +1,7 @@
 import copy
 import json
 import logging as _logging
+import os
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -11,50 +12,77 @@ from dacite import Config, from_dict
 
 from traybeat.lib.tb_const import CONFIG_PATH
 from traybeat.lib.tb_exception import TB_Exception
-from traybeat.lib.tb_i_core import TB_StationEntry, TB_StationsConfig, TB_StationType
+from traybeat.lib.tb_i_core import TB_Config, TB_StartupConfig, TB_StationEntry, TB_StationType, TB_TraybeatConfig
 
 
-class TB_Config:
+class TB_AppConfig:
     _logger = _logging.getLogger(__name__)
 
-    def __init__(self) -> None:
-        self._stationsConfig: TB_StationsConfig
-        self._appConfigFile: Path
-        self._stationsFile: Path
-        self._stationFlatList: dict[str, TB_StationEntry] = {}
-        self._stationsFile = Path(CONFIG_PATH, "stations.json")
+    def __init__(
+        self,
+        startup_cfg: TB_StartupConfig,
+    ) -> None:
+        self._config: TB_TraybeatConfig
+        self._app_config: TB_Config  # virutal configuration with a mix from startup parameters and saved
+        self._startup_cfg: TB_StartupConfig = startup_cfg
+
+        self._config_flat_list: dict[str, TB_StationEntry] = {}
+        self._config_file: Path = Path(CONFIG_PATH, "traybeat_config.json")
 
     @property
-    def AppConfigFile(self) -> Path:
-        return self._appConfigFile
+    def config_file(self) -> Path:
+        return self._config_file
 
     @property
-    def StationsFile(self) -> Path:
-        return self._stationsFile
+    def full_cfg(self) -> TB_TraybeatConfig:
+        return self._config
 
     @property
-    def StationsConfig(self) -> TB_StationsConfig:
-        return self._stationsConfig
+    def stations_cfg(self) -> list[TB_StationEntry]:
+        return self._config.stations
+
+    @property
+    def app_cfg(self) -> TB_Config:
+        return self._app_config
 
     def initialize(self) -> None:
-        self._stationsFile = Path(CONFIG_PATH, "stations.json")
         CONFIG_PATH.mkdir(parents=True, exist_ok=True)
 
-    def load_StationsConfig(self):
-        self._logger.info(f"Load stations config from:{self._stationsFile}")
-        if not self._stationsFile.exists():
-            self._logger.info("No stations config found create one from defaults.")
-            self._stationsConfig = copy.deepcopy(INIT_STATIONS)
-        else:
-            self._stationsConfig = self._load_StationsConfig(self._stationsFile)
-        if self._validateStationConfig(self._stationsConfig):
-            # stations ar changed by the check (uuid added)
-            self.save_StationsConfig()
+    def load_config(self):
+        old_file = Path(CONFIG_PATH, "stations.json")
+        if old_file.exists():
+            os.rename(old_file, self._config_file)  # rename old config
 
-    def _load_StationsConfig(self, path: str | Path) -> TB_StationsConfig:
+        self._logger.info(f"Load stations config from:{self._config_file}")
+        if not self._config_file.exists():
+            self._logger.info("No stations config found create one from defaults.")
+            self._config = copy.deepcopy(INIT_CONFIG)
+        else:
+            self._config = self._load_Config(self._config_file)
+        if self._validateStationConfig(self._config):
+            # stations ar changed by the check (uuid added)
+            self.save_config()
+        self._app_config = copy.deepcopy(self._config.config)
+        # override with the commandline params when set
+        if self._startup_cfg.mute_on_foreign_audio is not None:
+            self._app_config.mute_on_foreign_audio = self._startup_cfg.mute_on_foreign_audio
+        if self._startup_cfg.icon_theme is not None:
+            self._app_config.icon_theme = self._startup_cfg.icon_theme
+        if self._startup_cfg.play is not None:
+            self._app_config.autoplay_on_start = self._startup_cfg.play
+        if self._startup_cfg.webserver_bind is not None:
+            self._app_config.http_bind = self._startup_cfg.webserver_bind
+        if self._startup_cfg.webserver_port is not None:
+            self._app_config.http_port = self._startup_cfg.webserver_port
+        if self._startup_cfg.websocket_bind is not None:
+            self._app_config.ws_bind = self._startup_cfg.websocket_bind
+        if self._startup_cfg.websocket_port is not None:
+            self._app_config.ws_port = self._startup_cfg.websocket_port
+
+    def _load_Config(self, path: str | Path) -> TB_TraybeatConfig:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return from_dict(
-            data_class=TB_StationsConfig,
+            data_class=TB_TraybeatConfig,
             data=data,
             config=Config(
                 type_hooks={
@@ -65,19 +93,19 @@ class TB_Config:
             ),
         )
 
-    def apply_station_config(self, stationConfig: TB_StationsConfig):
+    def apply_full_config(self, stationConfig: TB_TraybeatConfig):
         self._validateStationConfig(stationConfig)
-        self._stationsConfig = stationConfig
-        self.save_StationsConfig()
+        self._config = stationConfig
+        self.save_config()
 
-    def save_StationsConfig(self):
-        self._save_StationsConfig(self._stationsConfig, self._stationsFile)
+    def save_config(self):
+        self._save_config(self._config, self._config_file)
 
-    def _save_StationsConfig(self, stationConfig: TB_StationsConfig, path: str | Path):
+    def _save_config(self, stationConfig: TB_TraybeatConfig, path: str | Path):
         with open(path, "w", encoding="utf-8") as configFile:
             json.dump(asdict(stationConfig), configFile, indent=2)
 
-    def _validateStationConfig(self, stations: TB_StationsConfig) -> bool:
+    def _validateStationConfig(self, stations: TB_TraybeatConfig) -> bool:
         """validate the current station configuration"""
         self._logger.info("Validate station config.")
 
@@ -86,7 +114,7 @@ class TB_Config:
         class UserData:
             hasChanged: bool
 
-        self._stationFlatList.clear()
+        self._config_flat_list.clear()
 
         def entryCallback(entry: TB_StationEntry, userData: object):
 
@@ -99,7 +127,7 @@ class TB_Config:
                 raise TB_Exception("A playlist entry need a caption and a path to the m3u playlist!")
             if entry.type == TB_StationType.WEBRADIO and (entry.caption is None or entry.url is None):
                 raise TB_Exception("A webradio entry need a caption and a url!")
-            self._stationFlatList[entry.uniqueId] = entry
+            self._config_flat_list[entry.uniqueId] = entry
 
         userdata = UserData(hasChanged=False)
         self.traverseStations(stations, lambda entry, data: entryCallback(entry, data), userdata)
@@ -107,11 +135,11 @@ class TB_Config:
 
     def traverseStations(
         self,
-        stations: TB_StationsConfig,
+        config: TB_TraybeatConfig,
         callback: Callable[[TB_StationEntry, object], None],
         userData: object = None,
     ):
-        self._traverseStations(stations.stations, callback, userData)
+        self._traverseStations(config.stations, callback, userData)
 
     def _traverseStations(
         self,
@@ -126,10 +154,10 @@ class TB_Config:
                 self._traverseStations(station.items, callback, userData)
 
     def get_station_by_id(self, id: str) -> TB_StationEntry | None:
-        return self._stationFlatList.get(id, None)
+        return self._config_flat_list.get(id, None)
 
     def get_next_station(self, currentId: str | None, type: TB_StationType) -> TB_StationEntry | None:
-        stations = list(self._stationFlatList.values())
+        stations = list(self._config_flat_list.values())
         index = next((i for i, station in enumerate(stations) if station.uniqueId == currentId), None)
         if index is None:
             return None
@@ -149,7 +177,7 @@ class TB_Config:
         return nextStation
 
     def get_previous_station(self, currentId: str | None, type: TB_StationType) -> TB_StationEntry | None:
-        stations = list(self._stationFlatList.values())
+        stations = list(self._config_flat_list.values())
         index = next((i for i, station in enumerate(stations) if station.uniqueId == currentId), None)
         if index is None:
             return None
@@ -163,7 +191,8 @@ class TB_Config:
         return previousStation
 
 
-INIT_STATIONS = TB_StationsConfig(
+INIT_CONFIG = TB_TraybeatConfig(
+    config=TB_Config(),
     stations=[
         TB_StationEntry(
             type=TB_StationType.WEBRADIO,
@@ -188,5 +217,5 @@ INIT_STATIONS = TB_StationsConfig(
                 )
             ],
         ),
-    ]
+    ],
 )

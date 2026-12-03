@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from traybeat.core.tb_config import TB_StationEntry, TB_StationsConfig, TB_StationType
+from traybeat.core.tb_app_config import TB_StationEntry, TB_StationType
 from traybeat.gui.tb_icons import TB_Icons, TB_IconsName
 from traybeat.gui.tb_resource import TB_Resource
 from traybeat.gui.tb_tray_menu import TB_MenuItem, TB_TrayMenu
@@ -19,6 +19,7 @@ from traybeat.lib.tb_i_core import (
     TB_CorePlayerMeta,
     TB_CorePlayerState,
     TB_I_Core,
+    TB_TraybeatConfig,
 )
 from traybeat.lib.tb_util import TB_Util
 
@@ -41,7 +42,7 @@ class TrayIcon:
         self._playerInfoEntry: TB_MenuItem | None = None
         self._update_available_entry: TB_MenuItem | None = None
         self._update_info: TB_Github_UpdateInfo | None = None
-        self._station_editor_url: str = ""
+        self._config_editor_url: str = ""
         self._about_url: str = ""
         self._player_controls_url: str = ""
         self._lastPlayerState: TB_CorePlayerInfo | None = None
@@ -88,8 +89,8 @@ class TrayIcon:
     def _on_previous_clicked(self, item: TB_MenuItem):
         self._core.player_previous()
 
-    def _on_edit_stations_clicked(self, item: TB_MenuItem):
-        subprocess.Popen(["xdg-open", self._station_editor_url])
+    def _on_edit_config_clicked(self, item: TB_MenuItem):
+        subprocess.Popen(["xdg-open", self._config_editor_url])
 
     def _on_player_controls_clicked(self, item: TB_MenuItem):
         subprocess.Popen(["xdg-open", self._player_controls_url])
@@ -202,7 +203,7 @@ class TrayIcon:
         else:
             self._tray_icon.set_icon(self._icons.GetIcon(icon))
 
-    def _make_menu(self, stations: TB_StationsConfig, menu: TB_TrayMenu):
+    def _make_menu(self, config: list[TB_StationEntry], menu: TB_TrayMenu):
         menu.clear()
         if self._stationEntry is None:
             self._stationEntry = TB_MenuItem("- not playing -", visible=False, enabled=False)
@@ -262,7 +263,7 @@ class TrayIcon:
                 else:
                     menu.append(newItem)  # type: ignore
 
-        traverse(stations.stations, None)
+        traverse(config, None)
         menu.append(TB_MenuItem(separator=True))
         controls = TB_MenuItem(label="Playback Controls")
         controls.append(TB_MenuItem(label="Play", icon=self._icons.GetIcon(TB_IconsName.PLAY), callback=lambda item: self._on_play_clicked(item)))
@@ -297,9 +298,9 @@ class TrayIcon:
         )
         traybeat_menu.append(
             TB_MenuItem(
-                label="Configure stations ...",
+                label="Configure ...",
                 icon=self._icons.GetIcon(TB_IconsName.CONFIG),
-                callback=lambda item: self._on_edit_stations_clicked(item),
+                callback=lambda item: self._on_edit_config_clicked(item),
             )
         )
         traybeat_menu.append(
@@ -325,13 +326,13 @@ class TrayIcon:
         menu.append(TB_MenuItem(label="Quit", icon=self._icons.GetIcon(TB_IconsName.QUIT), callback=lambda item: self._on_quit_clicked(item)))
 
     @property
-    def station_editor_url(self) -> str:
+    def config_editor_url(self) -> str:
         """the editor url for the stations."""
-        return self._station_editor_url
+        return self._config_editor_url
 
-    @station_editor_url.setter
-    def station_editor_url(self, value: str) -> None:
-        self._station_editor_url = value
+    @config_editor_url.setter
+    def config_editor_url(self, value: str) -> None:
+        self._config_editor_url = value
 
     @property
     def about_url(self) -> str:
@@ -361,10 +362,10 @@ class TrayIcon:
             self._update_available_entry.visible = True
             self._icon_update()
 
-    def updateStations(self, stations: TB_StationsConfig):
-        self._make_menu(stations, self._tray_icon.menu)
+    def updateStations(self, config: list[TB_StationEntry]):
+        self._make_menu(config, self._tray_icon.menu)
 
-    async def start(self, stations: TB_StationsConfig):
+    async def start(self, config: TB_TraybeatConfig):
         await self._tray_icon.start()
         self._tray_icon.on_activate = lambda x, y: self._onActivate(x, y)
         self._tray_icon.on_secondary_activate = lambda x, y: self._onSecondaryActivate(x, y)
@@ -374,7 +375,7 @@ class TrayIcon:
         svg_icons = TB_Resource.get_folder("svg")
         self._tray_icon.set_icon_theme_path(str(svg_icons))
         self._core.player_changed_subscribe(self._disp.async_callback(lambda data: self._on_player_changed(data)))
-        self.updateStations(stations)
+        self.updateStations(config.stations)
 
     async def stop(self):
         self._core.player_changed_unsubscribe(self._disp.async_callback(lambda data: self._on_player_changed(data)))

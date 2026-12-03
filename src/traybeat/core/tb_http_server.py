@@ -22,7 +22,7 @@ from traybeat.lib.tb_const import APP_VERSION, TEMP_PATH
 
 
 class TB_HttpAction(StrEnum):
-    STATION_CONFIG_CHANGED = auto()
+    CONFIG_CHANGED = auto()
     PLAYER_PLAY = auto()
     PLAYER_PAUSE = auto()
     PLAYER_STOP = auto()
@@ -99,8 +99,8 @@ class TB_HttpServer:
         return self._nonce
 
     @property
-    def station_url(self) -> str:
-        return f"{self.address}/stations.html?v={APP_VERSION}"
+    def config_url(self) -> str:
+        return f"{self.address}/config.html?v={APP_VERSION}"
 
     @property
     def about_url(self) -> str:
@@ -294,7 +294,7 @@ class TB_HttpServer:
                     document = self._read_json_body()
                     owner.config = cast(dict[str, Any], document)
                     self._send_json(200, {"ok": True, "config": owner.config})
-                    owner._invoke_action(TB_HttpAction.STATION_CONFIG_CHANGED)
+                    owner._invoke_action(TB_HttpAction.CONFIG_CHANGED)
 
                 except ValueError as exc:
                     self._send_json(400, {"error": str(exc)})
@@ -336,11 +336,13 @@ class TB_HttpServer:
         """Stop the server and release its listening socket."""
         if self._closed:
             return
+
+        self._callback_executor.shutdown(wait=True, cancel_futures=True)
         if self._thread is not None and self._thread.is_alive():
             self._httpd.shutdown()
             self._thread.join(timeout=5)
+        else:
+            self._httpd.server_close()
 
-        self._httpd.server_close()
-        self._callback_executor.shutdown(wait=True, cancel_futures=True)
         self._closed = True
         self._thread = None

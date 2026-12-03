@@ -11,7 +11,7 @@ from typing import Any, cast
 from websockets import ConnectionClosed, ServerConnection
 from websockets.asyncio.server import Server, serve
 
-from traybeat.core.tb_config import TB_StationEntry
+from traybeat.core.tb_app_config import TB_StationEntry
 from traybeat.lib.tb_dispatch import TB_Dispatch
 from traybeat.lib.tb_i_core import PlayerChangedData, TB_CorePlayerState, TB_I_Core
 

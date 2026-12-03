@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dacite import Config, from_dict
 
-from traybeat.core.tb_config import TB_StationEntry, TB_StationType
+from traybeat.core.tb_app_config import TB_StationEntry, TB_StationType
 from traybeat.lib.tb_const import STATE_PATH
 from traybeat.lib.tb_exception import TB_Exception
 from traybeat.lib.tb_player import PlayerStatus

@@ -1,0 +1,321 @@
+/* ==========================================================================
+   TrayBeat – configuration page stylesheet
+
+   Part A (sections 1-7) is the shared base: tokens, layout and components that
+   any further page can reuse. Part B (last section) contains the rules that
+   only the station tree needs. If more pages are added later, move Part A back
+   into its own shared file.
+
+   Contents
+     1. Design tokens   (colors, spacing, radius)
+     2. Base            (reset, typography, links)
+     3. Form controls   (buttons, inputs, .field)
+     4. Layout          (.app shell, .split, .panel)
+     5. Components      (.hint, .status, .toolbar, .tabs, .badge-error)
+     6. Settings forms  (.field-label, .field-help, .field-error …)
+     7. Small screens
+     8. Station tree    (page specific)
+   ========================================================================== */
+
+
+/* 1. Design tokens ------------------------------------------------------- */
+/* Change a value here and every page follows. Light/dark mode comes from the
+   browser through the system colors Canvas / CanvasText / Highlight. */
+:root {
+  color-scheme: light dark;
+
+  --accent:        #3987d4;
+  --accent-strong: #1769aa;   /* primary buttons */
+  --danger:        #c54242;
+  --success:       #24854a;
+
+  --border:   color-mix(in srgb, CanvasText 22%, transparent);
+  --muted:    color-mix(in srgb, CanvasText 70%, transparent);
+  --panel-bg: color-mix(in srgb, CanvasText 4%, Canvas);
+  --selected: color-mix(in srgb, Highlight 18%, Canvas);
+
+  --radius:    6px;
+  --radius-lg: 10px;
+  --gap:       .85rem;
+}
+
+
+/* 2. Base ---------------------------------------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { font: 15px/1.45 system-ui, sans-serif; }
+body { margin: 0; }
+h1, h2 { margin: 0; }
+h1 { font-size: 1.35rem; }
+h2 { font-size: 1.05rem; }
+a  { color: var(--accent); }
+
+[hidden] { display: none !important; }
+
+
+/* 3. Form controls ------------------------------------------------------- */
+button, input, select, textarea {
+  max-width: 100%;
+  padding: .55rem .7rem;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+button { cursor: pointer; background: var(--panel-bg); }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Button variants: <button class="primary"> / <button class="danger"> */
+button.primary { color: white; background: var(--accent-strong); border-color: var(--accent-strong); }
+button.danger  { color: var(--danger); }
+
+:is(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A label with its input underneath: <label class="field">Name <input></label> */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  margin: .9rem 0;
+}
+.field :is(input, select, textarea) { width: 100%; }
+textarea { resize: vertical; }
+
+
+/* 4. Layout -------------------------------------------------------------- */
+/* Full-height application page: header on top, scrolling content, footer.
+   Usage: <body class="app"> <header class="app-header"> <main class="app-main"> <footer class="app-footer> */
+body.app {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.app-header p { margin: .2rem 0 0; color: var(--muted); }
+
+.app-main {
+  flex: 1 1 auto;
+  min-height: 0;          /* lets children scroll instead of growing the page */
+  padding: var(--gap);
+  overflow: hidden;
+}
+
+.app-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .7rem 1rem;
+  border-top: 1px solid var(--border);
+  background: Canvas;
+  box-shadow: 0 -5px 16px #0001;
+}
+
+/* Two columns: a narrow side panel and a wide main panel. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(260px, 34%) minmax(0, 1fr);
+  gap: var(--gap);
+  height: 100%;
+}
+
+/* A bordered box with a fixed heading and a scrolling body. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.panel.center {
+  margin-inline: auto;
+}
+
+
+.panel-header {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-bg);
+}
+.panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 1rem;
+  overflow: auto;
+}
+.panel-body.center {
+  margin-inline: auto;
+}
+
+
+/* 5. Components ---------------------------------------------------------- */
+.hint { color: var(--muted); }
+
+/* Small red "!" badge, used for validation errors. */
+.badge-error {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 1.15rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  color: white;
+  background: var(--danger);
+  font-weight: 800;
+  font-size: .75rem;
+  cursor: help;
+}
+
+/* Tab bar. Markup: <nav class="tabs" role="tablist"> <button class="tab" role="tab" …>
+   Each panel: <div class="tab-panel" role="tabpanel">; initTabs() shows one at a time. */
+.tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: .25rem;
+  padding: 0 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.tab[aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
+.tab-panel { height: 100%; }
+
+/* A row of buttons. */
+.toolbar { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+/* Status line. JavaScript sets the class to "", "error" or "success". */
+.status { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.status.error   { color: var(--danger); }
+.status.success { color: var(--success); }
+/* danger text */
+.danger { color: var(--danger); }
+
+/* Buttons at the bottom of a form, separated by a line. */
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+
+/* 6. Settings forms ------------------------------------------------------ */
+/* One setting = <div class="field"> label, control, help text, error text. */
+.settings-form { max-width: 42rem; }
+.field-label { font-weight: 600; }
+.field-help  { margin: 0; color: var(--muted); font-size: .9em; }
+.field-note  { font-style: italic; }
+.field-error { margin: 0; color: var(--danger); font-size: .9em; }
+.field [aria-invalid="true"] { border-color: var(--danger); }
+
+/* A checkbox with its text on the same line. */
+.check { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.check input { width: auto; padding: 0; }
+
+
+/* 7. Small screens ------------------------------------------------------- */
+@media (max-width: 720px) {
+  /* The page scrolls normally instead of keeping a fixed-height shell. */
+  body.app { height: auto; min-height: 100dvh; overflow: auto; }
+  .app-header { align-items: flex-start; }
+  .app-main { overflow: visible; }
+  .tabs { padding: 0 .5rem; overflow-x: auto; }
+  .tab-panel { height: auto; }
+
+  .split { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .panel { height: auto; }
+
+  .app-footer { flex-direction: column; align-items: stretch; }
+  .app-footer .toolbar { justify-content: flex-end; }
+}
+
+
+/* 8. Station tree (page specific) ------------------------------------- */
+#tree-container { display: flex; padding: .5rem; }
+#station-tree   { display: flex; flex: 1 0 auto; flex-direction: column; min-height: 100%; }
+
+ul.tree { list-style: none; margin: 0; padding: 0; min-height: 2.5rem; }
+ul.tree.tree-root { min-height: 100%; }
+ul.tree ul.tree {                       /* nested folder */
+  margin: .2rem 0 .2rem 1rem;
+  padding-left: .65rem;
+  border-left: 1px solid var(--border);
+}
+
+.tree-item { margin: .15rem 0; }
+
+/* One clickable row per item. */
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  padding: .5rem .55rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  user-select: none;
+}
+.tree-row:hover { background: var(--panel-bg); }
+.tree-row.selected { background: var(--selected); border-color: var(--accent); }
+.tree-row.invalid:not(.selected) { background: color-mix(in srgb, var(--danger) 7%, Canvas); }
+
+.node-symbol { flex: 0 0 1.2rem; width: 1.2rem; text-align: center; opacity: .8; }
+.node-name   { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.node-type   { font-size: .75rem; opacity: .7; white-space: nowrap; }
+
+/* Drag & drop feedback. */
+.tree-row.dragging    { opacity: .4; }
+.tree-row.drop-before { box-shadow: inset 0 3px var(--accent); }
+.tree-row.drop-after  { box-shadow: inset 0 -3px var(--accent); }
+.tree-row.drop-inside { outline: 2px dashed var(--accent); background: var(--selected); }
+
+/* Placeholder inside an empty folder. */
+.tree-empty {
+  margin: .2rem 0;
+  padding: .65rem;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+.tree-empty.drag-over { border-color: var(--accent); background: var(--selected); }
+
+/* Phone layout: tree on top, editor below. */
+@media (max-width: 720px) {
+  .split { grid-template-rows: minmax(240px, 42dvh) minmax(260px, 1fr); }
+}

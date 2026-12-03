@@ -10,7 +10,7 @@ from typing import Any
 
 from PIL import Image, ImageFile
 
-from traybeat.core.tb_config import TB_StationEntry, TB_StationType
+from traybeat.core.tb_app_config import TB_StationEntry, TB_StationType
 from traybeat.core.tb_cover_fetch import TB_CoverFetch
 from traybeat.gui.tb_resource import TB_Resource
 from traybeat.lib.tb_const import TEMP_PATH

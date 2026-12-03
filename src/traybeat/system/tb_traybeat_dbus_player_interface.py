@@ -68,10 +68,10 @@ class TB_TrayBeatDBusPlayerInterface(ServiceInterface):
         return json.dumps(asdict(state), ensure_ascii=False, indent=2)
 
     @method()
-    def GetStationsAsJson(self) -> "s":  # type: ignore
+    def GetConfigAsJson(self) -> "s":  # type: ignore
         self._logger.info("getStationsAsJson invoke")
-        stations = self._core.player_stations()
-        return json.dumps(asdict(stations), ensure_ascii=False, indent=2)
+        config = self._core.player_config()
+        return json.dumps(asdict(config), ensure_ascii=False, indent=2)
 
     @signal()
     def PlayerChanged(self, what: "s") -> "s":  # type: ignore

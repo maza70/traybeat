@@ -74,9 +74,15 @@ class Core(TB_I_Core):
         loglevel = logging.getLevelNamesMapping().get(startupConfig.traceLevel.upper())
         if loglevel is None:
             raise TB_Exception("TraceLevel in configuration is unknown")
+
+        if startupConfig.traceLevel.upper() == "DEBUG":
+            format = "%(asctime)s %(levelname)s [%(filename)s:%(lineno)d] %(message)s"
+        else:
+            format = "%(asctime)s %(levelname)s  %(message)s"
+
         logging.basicConfig(
             level=loglevel,
-            format="%(asctime)s %(levelname)s [%(filename)s:%(lineno)d] %(message)s",
+            format=format,
             datefmt="%Y-%m-%d %H:%M:%S",
             handlers=[handler],
         )
@@ -323,8 +329,8 @@ class Core(TB_I_Core):
     def player_get_volume(self) -> int:
         return int(self._gplayer.volume * 100)
 
-    def player_stations(self) -> list[TB_StationEntry]:
-        return deepcopy(self._app_config.stations_cfg)
+    def player_config(self) -> TB_TraybeatConfig:
+        return deepcopy(self._app_config.full_cfg)
 
     def player_info(self) -> TB_CorePlayerInfo:
         status = self._gplayer.get_status()

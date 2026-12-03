@@ -90,14 +90,11 @@ async def run() -> None:
         action="store_true",
         help="Uninstall the AppImage desktop entry for the current user.",
     )
+
     parser.add_argument(
-        "--mute_on_foreign_audio",
-        nargs="+",
-        metavar="PATTERN",
-        help="Automatically mute/unmute traybeat when matching applications play audio."
-        "\r\nSpecify one or more application name patterns (case-insensitive, wildcards supported)."
-        "\nUse 'GET-NAMES' to display the names of all applications currently playing audio in the console."
-        "\nExample: --mute_on_foreign_audio firefox virt*",
+        "--apps_names",
+        action="store_true",
+        help="Displays the names of all applications currently playing audio in the console, this are the names to use in the configuration.",
     )
 
     parser.add_argument("-p", "--play", action="store_true", help="Automatically plays the last station played.")
@@ -127,12 +124,9 @@ async def run() -> None:
     if args.ws_bind is not None:
         startupConfig.websocket_bind = args.ws_bind
 
-    if args.mute_on_foreign_audio is not None:
-        patterns: list[str] = args.mute_on_foreign_audio
-        if patterns[0] == "GET-NAMES":
-            TB_AudioActivityMonitor.display_apps()
-            return
-        startupConfig.mute_on_foreign_audio = patterns
+    if args.apps_names == True:
+        TB_AudioActivityMonitor.display_apps()
+        return
 
     if args.icon_theme is not None:
         startupConfig.icon_theme = args.icon_theme

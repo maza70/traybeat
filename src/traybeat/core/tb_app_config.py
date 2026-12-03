@@ -64,8 +64,7 @@ class TB_AppConfig:
             self.save_config()
         self._app_config = copy.deepcopy(self._config.config)
         # override with the commandline params when set
-        if self._startup_cfg.mute_on_foreign_audio is not None:
-            self._app_config.mute_on_foreign_audio = self._startup_cfg.mute_on_foreign_audio
+
         if self._startup_cfg.icon_theme is not None:
             self._app_config.icon_theme = self._startup_cfg.icon_theme
         if self._startup_cfg.play is not None:

@@ -153,7 +153,6 @@ class TB_StartupConfig:
     websocket_bind: str | None = None
     icon_theme: str | None = None
     play: bool | None = None
-    mute_on_foreign_audio: list[str] | None = None
 
 
 class TB_I_Core(ABC):
@@ -205,8 +204,8 @@ class TB_I_Core(ABC):
         """get current volume from 0 to 100%"""
 
     @abstractmethod
-    def player_stations(self) -> list[TB_StationEntry]:
-        """get all configured stations"""
+    def player_config(self) -> TB_TraybeatConfig:
+        """get player configuration"""
 
     @abstractmethod
     def player_meta(self) -> TB_CorePlayerMeta:

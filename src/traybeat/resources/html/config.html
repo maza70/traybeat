@@ -176,12 +176,14 @@
                 <div class="field">
                   <label class="field-label" for="general-mute_on_foreign_audio">Mute when these programs play
                     sound</label>
-                  <textarea id="general-mute_on_foreign_audio" rows="4" spellcheck="false" placeholder="fire*&#10;vlc*"
+                  <textarea id="general-mute_on_foreign_audio" rows="4" spellcheck="false" placeholder="firefox&#10;vlc*"
                     data-setting="mute_on_foreign_audio"
                     aria-describedby="general-mute_on_foreign_audio-help general-mute_on_foreign_audio-error"></textarea>
                   <p class="field-help" id="general-mute_on_foreign_audio-help">
                     TrayBeat mutes itself while one of these programs is playing sound. Enter one program name per line.
-                    Use * as a wildcard, for example fire* matches Firefox. Leave empty to disable this feature.
+                    Use * as a wildcard, for example fire* matches Firefox.<br>
+                    <b>You can find the application name by running pactl list sink-inputs | grep -i "application.name", or simply launch with --apps_names.</b><br>
+                    Leave empty to disable this feature. 
                   </p>
                   <p class="field-error" id="general-mute_on_foreign_audio-error" data-error-for="mute_on_foreign_audio"
                     hidden></p>

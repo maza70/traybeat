@@ -13,3 +13,4 @@ tests/files/temp
 *.egg-info/
 scratchpad.md
 src/traybeat/test.py
+docs/source

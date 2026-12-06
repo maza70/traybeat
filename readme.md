@@ -175,6 +175,27 @@ flatpak run de.maza.traybeat --help
 
 ``` 
 
+## Auto mute/resume
+Traybeat includes a unique feature that automatically pauses playback when another application plays audio and resumes automatically once that application pauses or stops its audio output. To enable this feature, simply configure the application name, traybeat will then monitor in the background whether those applications are playing audio and react accordingly.
+
+Find the application name (the application must be actively playing audio):
+```
+pactl list sink-inputs | sed -n 's/^[[:space:]]*application\.name = "\(.*\)"/\1/p'
+```
+Auto mute/resume in action:
+
+
+## MPRIS Interface 
+
+TrayBeat supports the [MPRIS D-Bus Interface Specification](https://specifications.freedesktop.org/mpris/latest/).
+This interface allows other plugins and applications to control TrayBeat and display information about it, for example through the KDE Plasma Media Player widget.
+<img src="docs/images/media.jpg" alt="TrayBeat">
+
+
+## Screenshots
+
+<img src="docs/images/traybeat_desktop.jpg"  alt="TrayBeat">
+
 # Support & Feedback
 If you enjoy this project, I would really appreciate it if you could leave a ⭐ on GitHub. 
 It helps the project gain visibility and motivates me to keep improving it.
@@ -183,15 +204,5 @@ If you have any feedback, suggestions for improvements, or encounter a bug, plea
 
 Thanks for your support! 
 
-## Screenshots
-
-<img src="docs/images/traybeat_desktop.jpg"  alt="TrayBeat">
-
-
-### Support for the MPRIS Interface 
-
-TrayBeat supports the [MPRIS D-Bus Interface Specification](https://specifications.freedesktop.org/mpris/latest/).
-This interface allows other plugins and applications to control TrayBeat and display information about it, for example through the KDE Plasma Media Player widget.
-<img src="docs/images/media.jpg" alt="TrayBeat">
 
 

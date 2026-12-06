@@ -185,6 +185,10 @@ pactl list sink-inputs | sed -n 's/^[[:space:]]*application\.name = "\(.*\)"/\1/
 Auto mute/resume in action:
 
 
+https://github.com/user-attachments/assets/4b61125c-79d0-4120-aeab-78639ae5f3ee
+
+
+
 ## MPRIS Interface 
 
 TrayBeat supports the [MPRIS D-Bus Interface Specification](https://specifications.freedesktop.org/mpris/latest/).

@@ -31,6 +31,7 @@ This small application lets you play web radio stations and M3U playlists withou
 - GStreamer installed.
 - A browser installed.
 - Optional: A GNOME extension to support the StatusNotifierItem interface, e.g. the `gnome-shell-extension-appindicator` extension.
+
 - Optional: An extension that implements MPRIS (Media Player Remote Interfacing Specification).
 
 ## Installing the AppImage
@@ -128,6 +129,14 @@ TrayBeat has been tested in the following environments:
 - Fedora 44 with KDE Plasma 6.8.2
 
 Other Linux systems and desktop environments are also supported, provided they implement the D-Bus [StatusNotifierItem](https://specifications.freedesktop.org/status-notifier-item/latest-single/) interface, or a plugin implements this interface.
+
+### gnome install appindicator
+For Traybeat on GNOME, you need the AppIndicator extension. Please install it as shown.
+```
+sudo dnf install gnome-shell-extension-appindicator
+# reboot the system
+gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
+```
 
 ## Controlling TrayBeat from the command line
 

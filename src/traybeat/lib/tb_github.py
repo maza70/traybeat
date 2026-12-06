@@ -131,7 +131,7 @@ class TB_Github:
         self._task = None
 
     async def _run(self) -> None:
-        self._logger.info(f"start update chack in {self.delay} seconds.")
+        self._logger.info(f"start update check in {self.delay} seconds.")
         await asyncio.sleep(self.delay)
 
         retries = 0

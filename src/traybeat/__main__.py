@@ -135,9 +135,6 @@ async def run() -> None:
     if lock is None:
         print("TrayBeat is already running. Please close the other instance before starting it again.", file=sys.stderr)
         sys.exit(1)
-    is_kde = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
-    if not is_kde:
-        print("TrayBeat runs only under KDE desktop environment!")
 
     tray_beat_player = Core(startupConfig)
     await tray_beat_player.start()

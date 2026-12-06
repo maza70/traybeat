@@ -183,6 +183,7 @@ Find the application name (the application must be actively playing audio):
 pactl list sink-inputs | sed -n 's/^[[:space:]]*application\.name = "\(.*\)"/\1/p'
 ```
 Auto mute/resume in action (please enable audio):
+
 https://github.com/user-attachments/assets/4b61125c-79d0-4120-aeab-78639ae5f3ee
 
 

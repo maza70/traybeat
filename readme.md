@@ -184,7 +184,8 @@ pactl list sink-inputs | sed -n 's/^[[:space:]]*application\.name = "\(.*\)"/\1/
 ```
 Auto mute/resume in action (please enable audio):
 
-https://github.com/user-attachments/assets/4b61125c-79d0-4120-aeab-78639ae5f3ee
+https://github.com/user-attachments/assets/89ad3320-2629-4edb-b632-7a053e1abfe4
+
 
 
 ## MPRIS Interface 

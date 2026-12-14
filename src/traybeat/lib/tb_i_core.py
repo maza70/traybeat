@@ -57,6 +57,7 @@ class TB_Config:
     icon_theme: str = "dark"
     mute_on_foreign_audio: list[str] = field(default_factory=list[str])
     mute_delay_sec: float = 2
+    resume_delay_sec: float = 4
 
 
 @dataclass

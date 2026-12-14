@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 
 import gi
 
@@ -136,7 +137,7 @@ class Core(TB_I_Core):
             asdict(self._app_config.full_cfg),
             host=self._app_config.app_cfg.http_bind,
             port=self._app_config.app_cfg.http_port,
-            on_action=lambda httpServer, action: self._on_http_action(httpServer, action),
+            on_action=lambda httpServer, action, data: self._on_http_action(httpServer, action, data),
         )
         self._standby_monitor = TB_StandbyMonitor(
             core=self,
@@ -388,6 +389,11 @@ class Core(TB_I_Core):
         for callback in self._player_change_listeners:
             callback(data)
 
+    def player_test_station(self, station: TB_StationEntry):
+        station.uniqueId = str(uuid.uuid4())
+        self.player_stop()
+        self._gplayer_play(station)
+
     # endregion
 
     # -------------------------------------------------------------------
@@ -424,11 +430,7 @@ class Core(TB_I_Core):
         if action == TB_WsAction.CLIENT_CONNECT:
             await socket.publish(PlayerChangedData(meta=self.player_meta(), player_info=self.player_info()))
 
-    def _on_http_action(
-        self,
-        server: TB_HttpServer,
-        action: TB_HttpAction,
-    ):
+    def _on_http_action(self, server: TB_HttpServer, action: TB_HttpAction, data: Any):
         match action:
             case TB_HttpAction.CONFIG_CHANGED:
                 full_Config = from_dict(
@@ -442,8 +444,11 @@ class Core(TB_I_Core):
                         strict=False,
                     ),
                 )
+
                 self._app_config.apply_full_config(full_Config)
+                self._icons.update(full_Config.config)
                 self._tray_icon.updateStations(full_Config.stations)
+                self._audio_activity_monitor.update(full_Config.config, True)
 
             case TB_HttpAction.PLAYER_PLAY:
                 self.player_play()
@@ -459,6 +464,10 @@ class Core(TB_I_Core):
                 self.player_volume_step(+5)
             case TB_HttpAction.PLAYER_VOLUME_DOWN:
                 self.player_volume_step(-5)
+            case TB_HttpAction.TEST_STATION:
+                station = TB_StationEntry(**data)
+
+                self.player_test_station(station)
             case _:
                 pass
 

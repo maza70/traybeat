@@ -50,30 +50,21 @@ class TB_AudioActivityMonitor:
 
         if poll_interval <= 0:
             raise ValueError("poll_interval must be greater than zero")
-        if config.mute_delay_sec < 0:
-            raise ValueError("activation_delay must not be negative")
 
         self._callback: Callable[[bool], None] = callback
         self._monitor_active: bool = False
         self._monitored_app_names: list[str] = list()
-        self._activation_delay: float = 2.0
+        self._pause_delay: float = config.mute_delay_sec
+        self._resume_delay: float = config.resume_delay_sec
         self._poll_interval: float = 0.5
         self._stop_event = threading.Event()
         self._lifecycle_lock = threading.Lock()
         self._state_lock = threading.Lock()
-
         self._thread: threading.Thread | None = None
         self._foreign_stream_active: bool = False
         self._pending_activation_since: float | None = None
-        monitored_app_names: list[str] = list()
-        if len(config.mute_on_foreign_audio):
-            for name in config.mute_on_foreign_audio:
-                normalized = name.strip().casefold()
-                if normalized:
-                    monitored_app_names.append(normalized)
-        self._monitored_app_names = monitored_app_names
-        self._activation_delay = config.mute_delay_sec
-        self._monitor_active = len(config.mute_on_foreign_audio) > 0
+        self.update(config, False)
+
         if self._monitor_active and TB_AudioActivityMonitor.is_audio_system_available():
             self._logger.warning("Can't activate audio activity monitor, your audiosystem is not supported!")
 
@@ -111,6 +102,29 @@ class TB_AudioActivityMonitor:
                     client.close()
                 except Exception:
                     TB_AudioActivityMonitor._logger.debug("Failed to close Pulse client.")
+
+    def update(self, config: TB_Config, check_state: bool):
+        if config.mute_delay_sec < 0:
+            raise ValueError("activation delay must not be negative")
+        if config.resume_delay_sec < 0:
+            raise ValueError("resume delay must not be negative")
+
+        self._pause_delay = config.mute_delay_sec
+        self._resume_delay = config.resume_delay_sec
+        monitored_app_names: list[str] = list()
+        if len(config.mute_on_foreign_audio):
+            for name in config.mute_on_foreign_audio:
+                normalized = name.strip().casefold()
+                if normalized:
+                    monitored_app_names.append(normalized)
+        self._monitored_app_names = monitored_app_names
+        active = len(config.mute_on_foreign_audio) > 0
+        if check_state and self._monitor_active != active:
+            self._logger.info("Monitor state changed!")
+            # monitor state changed
+            self.stop()
+            self._monitor_active = active
+            self.start()
 
     def start(self) -> None:
         """Start background monitoring."""
@@ -289,7 +303,9 @@ class TB_AudioActivityMonitor:
 
             elapsed = current_time - self._pending_activation_since
 
-            if elapsed < self._activation_delay:
+            if active and elapsed < self._pause_delay:
+                return
+            if not active and elapsed < self._resume_delay:
                 return
 
             self._foreign_stream_active = active

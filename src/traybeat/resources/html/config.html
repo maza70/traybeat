@@ -25,6 +25,18 @@
 </head>
 
 <body class="app">
+  <dialog id="image-dialog" class="image-dialog">
+    <div class="image-dialog-header">
+      <span class="image-dialog-title">Image Preview</span>
+      <button type="button" class="image-dialog-close" onclick="document.getElementById('image-dialog').close()">
+        &times; </button>
+    </div>
+    <div class="image-dialog-content">
+
+      <img id="image-dialog-preview" src="" style="min-width: 150px;max-width: 250px;" alt="Station image preview">
+    </div>
+  </dialog>
+
 
   <header class="app-header">
     <div>
@@ -113,8 +125,11 @@
 
               <div class="field" data-types="webradio">
                 <label class="field-label" for="item-image">Station image</label>
-                <input id="item-image" type="url" data-field="imageUrl"
-                  placeholder="file://, http:// or https:// png, jpg, gif or webp image">
+                <div class="input-with-button">
+                  <input id="item-image" type="url" data-field="imageUrl"
+                    placeholder="file://, http:// or https:// png, jpg, gif or webp image">
+                  <button type="button" id="image_preview-item" class="btn-small">preview</button>
+                </div>
               </div>
 
               <div class="field" data-types="playlist">
@@ -135,7 +150,12 @@
 
               <div class="form-actions">
                 <button id="delete-item" class="danger" type="button">Delete item</button>
+                <button id="test-item" class="primary" style="margin-left: auto;" type="button"
+                  data-types="webradio playlist">Test item</button>
               </div>
+
+
+
             </div>
 
           </div>
@@ -145,13 +165,14 @@
     </div>
 
     <!-- ===================== Tab 2: general settings ===================== -->
-    <div id="panel-general" class="tab-panel" role="tabpanel" aria-labelledby="tab-general" hidden>
-      <section class="panel center" style="max-width: 48rem;border:none;min-width: 20rem;" aria-label="General settings panel">
-      
+    <div id="panel-general" class="tab-panel" style="overflow: auto;" role="tabpanel" aria-labelledby="tab-general"
+      hidden>
+      <section class="panel center" style="max-width: 80rem;border:none;min-width: 20rem;overflow: hidden;"
+        aria-label="General settings panel">
+
         <div class="panel-body center">
-          <div class="settings-form" >
-            <p class="hint">These settings are saved along with the stations when you click Save configuration. <span class="danger">However,
-              the changes will only take effect after restarting the application.</span> </p>
+          <div class="settings-form">
+            <p class="hint">These settings are saved along with the stations when you click Save configuration. </p>
             <aside class="panel">
               <div class="panel-header">
                 <h2>Application behavior</h2>
@@ -176,14 +197,15 @@
                 <div class="field">
                   <label class="field-label" for="general-mute_on_foreign_audio">Mute when these programs play
                     sound</label>
-                  <textarea id="general-mute_on_foreign_audio" rows="4" spellcheck="false" placeholder="firefox&#10;vlc*"
-                    data-setting="mute_on_foreign_audio"
+                  <textarea id="general-mute_on_foreign_audio" rows="4" spellcheck="false"
+                    placeholder="firefox&#10;vlc*" data-setting="mute_on_foreign_audio"
                     aria-describedby="general-mute_on_foreign_audio-help general-mute_on_foreign_audio-error"></textarea>
                   <p class="field-help" id="general-mute_on_foreign_audio-help">
                     TrayBeat mutes itself while one of these programs is playing sound. Enter one program name per line.
                     Use * as a wildcard, for example fire* matches Firefox.<br>
-                    <b>You can find the application name by running pactl list sink-inputs | grep -i "application.name", or simply launch with --apps_names.</b><br>
-                    Leave empty to disable this feature. 
+                    <b>You can find the application name by running pactl list sink-inputs | grep -i "application.name",
+                      or simply launch with --apps_names.</b><br>
+                    Leave empty to disable this feature.
                   </p>
                   <p class="field-error" id="general-mute_on_foreign_audio-error" data-error-for="mute_on_foreign_audio"
                     hidden></p>
@@ -201,6 +223,19 @@
                 </div>
 
                 <div class="field">
+                  <label class="field-label" for="general-resume_delay_sec">Resume delay (seconds)</label>
+                  <input id="general-resume_delay_sec" type="number" min="0" step="any" data-setting="resume_delay_sec"
+                    aria-describedby="general-resume_delay_sec-help general-resume_delay_sec-error">
+                  <p class="field-help" id="general-resume_delay_sec-help">
+                    How long another program must pause or stop playing audio before TrayBeat resumes.
+                    This delay prevents TrayBeat from switching on and off in response to short sounds.
+                    A value of 0 means an immediate response.
+                  </p>
+                  <p class="field-error" id="general-resume_delay_sec-error" data-error-for="resume_delay_sec" hidden>
+                  </p>
+                </div>
+
+                <div class="field">
                   <label class="check" for="general-autoplay_on_start">
                     <input id="general-autoplay_on_start" type="checkbox" data-setting="autoplay_on_start"
                       aria-describedby="general-autoplay_on_start-help general-autoplay_on_start-error">
@@ -214,20 +249,21 @@
                 </div>
               </div>
             </aside>
-        <br>
+            <br>
             <aside class="panel">
               <div class="panel-header">
                 <h2>Internal interface</h2>
               </div>
               <div class="panel-body">
-
+                <span class="danger">However,
+                  the changes will only take effect after restarting the application.</span>
                 <div class="field">
                   <label class="field-label" for="general-http_port">HTTP server port</label>
                   <input id="general-http_port" type="number" min="0" max="65535" step="1" data-setting="http_port"
                     aria-describedby="general-http_port-help general-http_port-error">
                   <p class="field-help" id="general-http_port-help">
                     Port of the built-in web server that serves these pages. 0 selects a free port automatically.
-                  
+
                   </p>
                   <p class="field-error" id="general-http_port-error" data-error-for="http_port" hidden></p>
                 </div>
@@ -249,7 +285,7 @@
                     aria-describedby="general-ws_port-help general-ws_port-error">
                   <p class="field-help" id="general-ws_port-help">
                     Port of the WebSocket server that sends live player updates. 0 selects a free port automatically.
-                    
+
                   </p>
                   <p class="field-error" id="general-ws_port-error" data-error-for="ws_port" hidden></p>
                 </div>
@@ -261,7 +297,7 @@
                   <p class="field-help" id="general-ws_bind-help">
                     Network address the WebSocket server listens on. 127.0.0.1 allows access from this computer only;
                     0.0.0.0 allows access from other computers on the network.
-                    
+
                   </p>
                   <p class="field-error" id="general-ws_bind-error" data-error-for="ws_bind" hidden></p>
                 </div>

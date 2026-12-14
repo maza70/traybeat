@@ -32,8 +32,10 @@ class TB_IconsName(Enum):
 
 class TB_Icons:
     def __init__(self, config: TB_Config):
-
         self._icons: dict[TB_IconsName, Path | str]
+        self.update(config)
+
+    def update(self, config: TB_Config):
         icon_theme = config.icon_theme
         self._icons = {
             TB_IconsName.UPDATE: TB_Resource.get_path(f"png/{icon_theme}", "update.png"),

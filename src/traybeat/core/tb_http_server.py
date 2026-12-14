@@ -16,6 +16,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, cast
 from urllib.parse import ParseResult, parse_qs, urlparse
+from urllib.request import urlopen
 
 from traybeat.gui.tb_resource import TB_Resource
 from traybeat.lib.tb_const import APP_VERSION, TEMP_PATH
@@ -32,9 +33,10 @@ class TB_HttpAction(StrEnum):
     PLAYER_VOLUME_DOWN = auto()
     PLAYER_WS_DATA = auto()
     """ send player data over websocket  """
+    TEST_STATION = auto()
 
 
-HttpActionCallback = Callable[["TB_HttpServer", TB_HttpAction], None]
+HttpActionCallback = Callable[["TB_HttpServer", TB_HttpAction, Any], None]
 
 
 class TB_HttpServer:
@@ -212,6 +214,22 @@ class TB_HttpServer:
                     self._send(500, b"File cannot be read.", "text/plain; charset=utf-8")
                     return
 
+            def _test_station_image(self, image_url: str | None) -> None:
+                try:
+                    if image_url is None:
+                        data = TB_Resource.get_bytes("png", "cover_webradio.png")
+                        self._send(200, data, "image/png")
+                        return
+
+                    with urlopen(image_url, timeout=15) as response:
+                        data = response.read()
+                        mime_type = response.headers.get_content_type()
+                    self._send(200, data, mime_type)
+                except Exception:
+                    owner._logger.exception(f"can't load image: {image_url}")
+                    data = TB_Resource.get_bytes("png", "cover_webradio.png")
+                    self._send(200, data, "image/png")
+
             def _read_json_body(self) -> object:
                 content_type = self.headers.get("Content-Type", "")
                 media_type = content_type.split(";", 1)[0].strip().lower()
@@ -242,21 +260,21 @@ class TB_HttpServer:
                 cmd = params.get("cmd", [None])[0]
                 match cmd:
                     case "play":
-                        owner._invoke_action(TB_HttpAction.PLAYER_PLAY)
+                        owner._invoke_action(TB_HttpAction.PLAYER_PLAY, None)
                     case "stop":
-                        owner._invoke_action(TB_HttpAction.PLAYER_STOP)
+                        owner._invoke_action(TB_HttpAction.PLAYER_STOP, None)
                     case "pause":
-                        owner._invoke_action(TB_HttpAction.PLAYER_PAUSE)
+                        owner._invoke_action(TB_HttpAction.PLAYER_PAUSE, None)
                     case "next":
-                        owner._invoke_action(TB_HttpAction.PLAYER_NEXT)
+                        owner._invoke_action(TB_HttpAction.PLAYER_NEXT, None)
                     case "prev":
-                        owner._invoke_action(TB_HttpAction.PLAYER_PREVIOUS)
+                        owner._invoke_action(TB_HttpAction.PLAYER_PREVIOUS, None)
                     case "vol_up":
-                        owner._invoke_action(TB_HttpAction.PLAYER_VOLUME_UP)
+                        owner._invoke_action(TB_HttpAction.PLAYER_VOLUME_UP, None)
                     case "vol_down":
-                        owner._invoke_action(TB_HttpAction.PLAYER_VOLUME_DOWN)
+                        owner._invoke_action(TB_HttpAction.PLAYER_VOLUME_DOWN, None)
                     case "player-data":
-                        owner._invoke_action(TB_HttpAction.PLAYER_WS_DATA)
+                        owner._invoke_action(TB_HttpAction.PLAYER_WS_DATA, None)
                     case _:
                         self._send(500, b"unknown command.", "text/plain; charset=utf-8")
                         return
@@ -275,6 +293,12 @@ class TB_HttpServer:
                 elif url.path == "/api/player":
                     p = Path(TEMP_PATH, Path(url.path).name)
                     self._player_cmd(url)
+
+                elif url.path == "/api/preview_image":
+                    query_params = parse_qs(url.query)
+                    image_url = query_params.get("image", [None])[0]
+                    self._test_station_image(image_url)
+
                 else:
                     p = Path(url.path)
                     if p.suffix == ".html" or p.suffix == ".js" or p.suffix == ".css":
@@ -284,32 +308,31 @@ class TB_HttpServer:
                         self._send_resource(p)
 
             def do_PUT(self) -> None:
-                if urlparse(self.path).path != "/api/config":
-                    self._send_json(404, {"error": "Not found."})
-                    return
-
                 try:
-                    # The client validates the document; the server only parses JSON
-                    # and stores the complete value in the config property.
-                    document = self._read_json_body()
-                    owner.config = cast(dict[str, Any], document)
-                    self._send_json(200, {"ok": True, "config": owner.config})
-                    owner._invoke_action(TB_HttpAction.CONFIG_CHANGED)
-
-                except ValueError as exc:
+                    parsed_path = urlparse(self.path).path
+                    if parsed_path == "/api/config":
+                        # The client validates the document; the server only parses JSON
+                        # and stores the complete value in the config property.
+                        document = self._read_json_body()
+                        owner.config = cast(dict[str, Any], document)
+                        self._send_json(200, {"ok": True, "config": owner.config})
+                        owner._invoke_action(TB_HttpAction.CONFIG_CHANGED, owner.config)
+                    elif parsed_path == "/api/test_station":
+                        jsonData = self._read_json_body()
+                        owner._invoke_action(TB_HttpAction.TEST_STATION, jsonData)
+                        self._send_json(200, {"ok": True})
+                    else:
+                        self._send_json(404, {"error": "Not found."})
+                except Exception as exc:
                     self._send_json(400, {"error": str(exc)})
 
         return Handler
 
-    def _invoke_action(self, action: TB_HttpAction):
+    def _invoke_action(self, action: TB_HttpAction, data: Any):
         """Schedule the callback without blocking the HTTP request."""
         if self._on_action is None:
             return
-        self._callback_executor.submit(
-            self._on_action,
-            self,
-            action,
-        )
+        self._callback_executor.submit(self._on_action, self, action, data)
 
     def set_template_var(self, var_name: str, value: str | None):
         if value is None and self._template_vars.get(var_name) is not None:

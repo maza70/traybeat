@@ -62,6 +62,22 @@ button, input, select, textarea {
   border-radius: var(--radius);
 }
 
+.input-with-button {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.input-with-button input {
+    flex: 1;
+    min-width: 0;
+}
+
+.input-with-button button {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
 button { cursor: pointer; background: var(--panel-bg); }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: not-allowed; }
@@ -236,7 +252,7 @@ body.app {
 
 /* 6. Settings forms ------------------------------------------------------ */
 /* One setting = <div class="field"> label, control, help text, error text. */
-.settings-form { max-width: 42rem; }
+.settings-form { max-width: 80rem; }
 .field-label { font-weight: 600; }
 .field-help  { margin: 0; color: var(--muted); font-size: .9em; }
 .field-note  { font-style: italic; }
@@ -318,4 +334,43 @@ ul.tree ul.tree {                       /* nested folder */
 /* Phone layout: tree on top, editor below. */
 @media (max-width: 720px) {
   .split { grid-template-rows: minmax(240px, 42dvh) minmax(260px, 1fr); }
+}
+
+/* 9. dialogs ------------------------------------- */
+.image-dialog {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding:0px;
+}
+.image-dialog-content {
+    position: relative;
+}
+.image-dialog-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    background-color: var(--panel-bg);
+}
+.image-dialog-title {
+  margin-left: 1em;
+}
+.image-dialog-content img {
+    display: block;
+    max-width: 100%;
+    max-height: 80vh;
+    object-fit: contain;
+}
+
+.image-dialog-close {
+
+    position: absolute;
+    top: .1rem;
+    right: .1rem;
+    z-index: 1;
+    padding-left: 5px;
+    padding-right: 5px;
+    line-height: 10px;
+    font-size: 1.5rem;
+    cursor: pointer;
 }

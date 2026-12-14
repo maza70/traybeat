@@ -80,9 +80,11 @@
       tab.addEventListener("click", () => select(tab));
       tab.addEventListener("keydown", event => {
         const last = tabs.length - 1;
-        const target = { ArrowRight: tabs[index === last ? 0 : index + 1],
-                         ArrowLeft:  tabs[index === 0 ? last : index - 1],
-                         Home: tabs[0], End: tabs[last] }[event.key];
+        const target = {
+          ArrowRight: tabs[index === last ? 0 : index + 1],
+          ArrowLeft: tabs[index === 0 ? last : index - 1],
+          Home: tabs[0], End: tabs[last]
+        }[event.key];
         if (target) { event.preventDefault(); select(target, true); }
       });
     });
@@ -160,14 +162,16 @@
   /* 1. Configuration ----------------------------------------------------- */
 
   const API_URL = "/api/config";
+  const API_TEST_STATION = "/api/test_station";
+  const API_PREVIEW_IMAGE = "/api/preview_image";
 
   const TYPES = ["webradio", "separator", "folder", "playlist"];
 
   /** Values a new item of each type starts with. */
   const DEFAULTS = {
-    webradio:  { caption: "", url: "", volumeDelta: 0 },
-    playlist:  { caption: "", path: "", volumeDelta: 0 },
-    folder:    { caption: "", items: [] },
+    webradio: { caption: "", url: "", volumeDelta: 0 },
+    playlist: { caption: "", path: "", volumeDelta: 0 },
+    folder: { caption: "", items: [] },
     separator: {},
   };
 
@@ -189,6 +193,7 @@
     icon_theme: "dark",
     mute_on_foreign_audio: ["fire*", "vlc*"],
     mute_delay_sec: 2.0,
+    resume_delay_sec: 2.0,
     autoplay_on_start: true,
   };
 
@@ -231,6 +236,10 @@
     fields: $$("#editor-form [data-field]"),      // inputs bound to item properties
     typedParts: $$("#editor-form [data-types]"),  // parts shown only for some types
     deleteButton: $("#delete-item"),
+    testButton: $("#test-item"),
+    image_previewButton: $("#image_preview-item"),
+    imageInput: $("#item-image"),
+    imagePreview:$("#image-dialog-preview")
   };
 
   const tabBadges = {
@@ -730,9 +739,9 @@
   function readSetting(control) {
     switch (controlKind(control)) {
       case "checkbox": return control.checked;
-      case "list":     return control.value.split("\n").map(line => line.trim()).filter(Boolean);  // one entry per line
-      case "number":   return control.value.trim() === "" ? null : Number(control.value);
-      default:         return control.value;
+      case "list": return control.value.split("\n").map(line => line.trim()).filter(Boolean);  // one entry per line
+      case "number": return control.value.trim() === "" ? null : Number(control.value);
+      default: return control.value;
     }
   }
 
@@ -740,8 +749,8 @@
   function writeSetting(control, value) {
     switch (controlKind(control)) {
       case "checkbox": control.checked = value === true; break;
-      case "list":     control.value = Array.isArray(value) ? value.join("\n") : ""; break;
-      default:         control.value = value ?? "";
+      case "list": control.value = Array.isArray(value) ? value.join("\n") : ""; break;
+      default: control.value = value ?? "";
     }
   }
 
@@ -789,6 +798,32 @@
     location.list.splice(location.index, 1);
     showSelection(location.parent, `Item deleted. ${SAVE_REMINDER}`);
   }
+
+  async function testSelectedItem() {
+
+    var testStation = {
+      "type": editor.typeSelect.value,
+    }
+
+    for (const input of editor.fields) {
+      if (input.type == "number")
+        testStation[input.dataset.field] = Number(input.value);
+      else
+        testStation[input.dataset.field] = input.value;
+    }
+
+
+    try {
+      await fetchJson(API_TEST_STATION, { method: "PUT", body: testStation });
+      status.set("Test started", "success");
+    } catch (error) {
+      status.set(`Test failed: ${error.message}`, "error");
+    }
+  }
+
+
+
+
 
   function addRootItem() {
     if (!isObject(state.config) || !Array.isArray(state.config.stations)) {
@@ -857,6 +892,16 @@
     }
   }
 
+  function imagePreviewItem() {
+    const dialog = document.getElementById("image-dialog");
+    const image = document.getElementById("image-dialog-preview");
+    const imageValue = editor.imageInput.value;
+    const query = new URLSearchParams({ image: imageValue });
+    const imageUrl = `${API_PREVIEW_IMAGE}?${query.toString()}`;
+    image.src = imageUrl;
+    dialog.showModal();
+  }
+
 
   /* 10. Start ------------------------------------------------------------ */
 
@@ -865,6 +910,18 @@
   tree.addItemButton.addEventListener("click", addItem);
   editor.typeSelect.addEventListener("change", () => changeSelectedType(editor.typeSelect.value));
   editor.deleteButton.addEventListener("click", deleteSelectedItem);
+  editor.testButton.addEventListener("click", testSelectedItem);
+  
+  
+  editor.image_previewButton.addEventListener("click", imagePreviewItem);
+  editor.imagePreview.style.visibility = "hidden";
+  editor.imagePreview.onload = () => {
+    editor.imagePreview.style.visibility = "visible";
+  };
+  editor.imagePreview.onerror = () => {
+      editor.imagePreview.style.visibility = "hidden";
+  };
+
   editor.fields.forEach(input => input.addEventListener("input", () => onEditorFieldInput(input)));
   Object.keys(general).forEach(key => general[key].control.addEventListener("input", () => onGeneralInput(key)));
   $("#save").addEventListener("click", saveConfig);
@@ -878,3 +935,5 @@
   renderGeneral();
   loadConfig();
 })();
+
+

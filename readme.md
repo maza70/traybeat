@@ -206,6 +206,6 @@ It helps the project gain visibility and motivates me to keep improving it.
 If you have any feedback, suggestions for improvements, or encounter a bug, please feel free to open an issue on GitHub.
 
 Thanks for your support! 
-
+Matthias Zartmann 
 
 

@@ -120,11 +120,14 @@ class TB_AudioActivityMonitor:
         self._monitored_app_names = monitored_app_names
         active = len(config.mute_on_foreign_audio) > 0
         if check_state and self._monitor_active != active:
+            self._monitor_active = active
             self._logger.info("Monitor state changed!")
             # monitor state changed
             self.stop()
             self._monitor_active = active
             self.start()
+        else:
+            self._monitor_active = active
 
     def start(self) -> None:
         """Start background monitoring."""

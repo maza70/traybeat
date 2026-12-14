@@ -16,10 +16,10 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, cast
 from urllib.parse import ParseResult, parse_qs, urlparse
-from urllib.request import urlopen
 
 from traybeat.gui.tb_resource import TB_Resource
 from traybeat.lib.tb_const import APP_VERSION, TEMP_PATH
+from traybeat.lib.tb_util import TB_Util
 
 
 class TB_HttpAction(StrEnum):
@@ -216,15 +216,9 @@ class TB_HttpServer:
 
             def _test_station_image(self, image_url: str | None) -> None:
                 try:
-                    if image_url is None:
-                        data = TB_Resource.get_bytes("png", "cover_webradio.png")
-                        self._send(200, data, "image/png")
-                        return
+                    image = TB_Util.http_image(image_url)
+                    self._send(200, image.data, image.mimetype)
 
-                    with urlopen(image_url, timeout=15) as response:
-                        data = response.read()
-                        mime_type = response.headers.get_content_type()
-                    self._send(200, data, mime_type)
                 except Exception:
                     owner._logger.exception(f"can't load image: {image_url}")
                     data = TB_Resource.get_bytes("png", "cover_webradio.png")

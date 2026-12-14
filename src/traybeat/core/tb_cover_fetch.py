@@ -1,15 +1,13 @@
 import asyncio
 import io
 import logging
-import os
 import threading
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from pathlib import Path
-from urllib.parse import unquote, urlparse
-from urllib.request import urlopen
 
 from PIL import Image, ImageFile
+
+from traybeat.lib.tb_util import TB_Util
 
 OnCoverCallback = Callable[[ImageFile.ImageFile], None]
 
@@ -37,24 +35,14 @@ class TB_CoverFetch:
         """
         try:
             self._logger.debug(f"Fetch cover from {url}")
-            parsed = urlparse(url)
-            if parsed.scheme == "file":
-                path = Path(unquote(parsed.path))
-                if not path.is_file() or not os.access(path, os.R_OK):
-                    self._logger.error(f"File not exists or accessable: {path} ")
-                    return
-
-            # Open URL and read the response data
-            with urlopen(url, timeout=10) as response:
-                image_data = response.read()
-
+            image = TB_Util.http_image(url)
             # Open image from bytes and check its integrity
-            with Image.open(io.BytesIO(image_data)) as img:
+            with Image.open(io.BytesIO(image.data)) as img:
                 img.verify()
 
             # Reopen the image for processing, since verify() leaves the
             # image object in an unusable state
-            with Image.open(io.BytesIO(image_data)) as img:
+            with Image.open(io.BytesIO(image.data)) as img:
                 self.on_cover(img)
 
         except Exception:

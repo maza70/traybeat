@@ -4,10 +4,20 @@ import shutil
 import sys
 import threading
 import traceback
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
-from gi.repository import Gio, GLib  # type: ignore
+from gi.repository import Gio, GLib
+
+from traybeat.gui.tb_resource import TB_Resource
+
+
+@dataclass
+class ImageInfo:
+    mimetype: str
+    data: bytes
 
 
 class TB_Util:
@@ -17,6 +27,25 @@ class TB_Util:
         if len(text) <= max_len:
             return text
         return text[: max_len - 3] + "..."
+
+    @staticmethod
+    def http_image(url: str | None) -> ImageInfo:
+
+        if url is None:
+            return ImageInfo(
+                mimetype="image/png",
+                data=TB_Resource.get_bytes("png", "cover_webradio.png"),
+            )
+
+        request = Request(
+            url,
+            headers={
+                "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
+                "Accept": "image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+            },
+        )
+        with urlopen(request, timeout=15) as response:
+            return ImageInfo(mimetype=response.headers.get_content_type(), data=response.read())
 
     @staticmethod
     def copy_to_clipboard(text: str) -> bool:

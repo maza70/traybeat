@@ -195,14 +195,28 @@ INIT_CONFIG = TB_TraybeatConfig(
     stations=[
         TB_StationEntry(
             type=TB_StationType.WEBRADIO,
-            caption="BigFm",
-            url="https://stream.bigfm.de/deutschland/mp3-128/stream.bigfm.de",
+            caption="80s80s",
+            url="https://regiocast.streamabc.net/regc-80s80smweb2517500-mp3-192-1672667",
+            imageUrl="https://upload.80s80s.de/production/static/1697296555757/icons/icon_512.ewwAEi8A30w.png",
+        ),
+        TB_StationEntry(
+            type=TB_StationType.WEBRADIO,
+            caption="Deutschlandfunk",
+            url="https://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3?aggregator=web",
+            imageUrl="https://www.deutschlandfunk.de/static/img/deutschlandfunk/icons/apple-touch-icon-128x128.png",
         ),
         TB_StationEntry(type=TB_StationType.SEPARATOR),
         TB_StationEntry(
             type=TB_StationType.WEBRADIO,
-            caption="Antenne 1",
-            url="http://stream.antenne1.de/a1stg/livestream2.mp3",
+            caption="POWER 106",
+            url="https://14943.live.streamtheworld.com/KPWRAAC.aac",
+            imageUrl="https://upload.wikimedia.org/wikipedia/en/8/81/KPWR_Los_Angeles_Power_106_FM_logo.jpg",
+        ),
+        TB_StationEntry(
+            type=TB_StationType.WEBRADIO,
+            caption="BigFm",
+            url="https://stream.bigfm.de/deutschland/mp3-128/stream.bigfm.de",
+            imageUrl="https://image.atsw.de/atsw/production/2024-12/1200x1200_px.jpg?width=360&height=360",
         ),
         TB_StationEntry(
             type=TB_StationType.FOLDER,

@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from gi.repository import Gio, GLib
+from gi.repository import Gio, GLib  # type: ignore
 
 from traybeat.gui.tb_resource import TB_Resource
 

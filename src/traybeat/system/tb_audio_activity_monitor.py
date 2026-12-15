@@ -65,9 +65,6 @@ class TB_AudioActivityMonitor:
         self._pending_activation_since: float | None = None
         self.update(config, False)
 
-        if self._monitor_active and TB_AudioActivityMonitor.is_audio_system_available():
-            self._logger.warning("Can't activate audio activity monitor, your audiosystem is not supported!")
-
     # ---------------------------------------------------------
     # Public API
     # ---------------------------------------------------------
@@ -108,6 +105,10 @@ class TB_AudioActivityMonitor:
             raise ValueError("activation delay must not be negative")
         if config.resume_delay_sec < 0:
             raise ValueError("resume delay must not be negative")
+
+        if not TB_AudioActivityMonitor.is_audio_system_available():
+            self._logger.warning("Audio activity monitor not available, your audiosystem is not supported!")
+            return
 
         self._pause_delay = config.mute_delay_sec
         self._resume_delay = config.resume_delay_sec
